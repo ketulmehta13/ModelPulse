@@ -3,13 +3,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import type { ItemType } from "@/lib/constants";
-import { formatDate, formatNumber, formatOwners, TYPE_INFO } from "@/lib/display";
+import { formatDate, formatNumber, formatOwners, itemPath, TYPE_INFO } from "@/lib/display";
 import { getHistory, getItem, getRelated } from "@/lib/queries";
+import { breadcrumbs, itemDescription, itemJsonLd, itemTitle, pageMetadata } from "@/lib/seo";
 import { isIndexable } from "@/lib/visibility";
 import { chip, pageTitle, panel, primaryButton, sectionTitle, textLink } from "../ui";
 import { TagList, TypeBadge } from "./badges";
 import { GrowthChart } from "./growth-chart";
 import { ItemGrid } from "./item-card";
+import { JsonLd } from "./json-ld";
 
 export type SlugParams = { params: Promise<{ slug: string }> };
 
@@ -19,12 +21,14 @@ const loadItem = cache(getItem);
 export async function itemMetadata(type: ItemType, params: SlugParams["params"]): Promise<Metadata> {
   const item = await loadItem(type, (await params).slug);
   if (!item) return {};
-  return {
-    title: `${item.title} – Summary & Trend`,
-    description: (item.ai?.summary ?? item.description).slice(0, 160),
+  return pageMetadata({
+    title: itemTitle(item),
+    description: itemDescription(item),
+    path: itemPath(item),
+    type: "article",
     // Never let a page that only repeats its source into search results.
-    robots: { index: false, follow: isIndexable(item) },
-  };
+    indexable: isIndexable(item),
+  });
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -55,11 +59,13 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
 
   return (
     <article className="py-6 sm:py-8">
+      <JsonLd data={itemJsonLd(item)} />
+      <JsonLd data={breadcrumbs([info.plural, info.path], [item.title, itemPath(item)])} />
       <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
         <ol className="flex min-w-0 gap-2">
-          <li><Link href="/" className="hover:text-foreground">Home</Link></li>
+          <li><Link href="/" className="-my-3 inline-block py-3 hover:text-foreground">Home</Link></li>
           <li aria-hidden="true">/</li>
-          <li><Link href={info.path} className="hover:text-foreground">{info.plural}</Link></li>
+          <li><Link href={info.path} className="-my-3 inline-block py-3 hover:text-foreground">{info.plural}</Link></li>
           <li aria-hidden="true">/</li>
           <li aria-current="page" className="truncate">{item.title}</li>
         </ol>
@@ -85,14 +91,14 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
         {item.ai ? (
           <>
             <h2 className={sectionTitle}>In plain English</h2>
-            <p className="mt-2 leading-relaxed">{item.ai.summary}</p>
+            <p className="mt-2 max-w-3xl leading-relaxed">{item.ai.summary}</p>
             <h3 className="mt-4 font-semibold">Why it matters</h3>
-            <p className="mt-1 leading-relaxed">{item.ai.whyItMatters}</p>
+            <p className="mt-1 max-w-3xl leading-relaxed">{item.ai.whyItMatters}</p>
           </>
         ) : (
           <>
             <h2 className={sectionTitle}>About this {info.label.toLowerCase()}</h2>
-            <p className="mt-2 leading-relaxed break-words">{item.description || "The source gives no description."}</p>
+            <p className="mt-2 max-w-3xl leading-relaxed break-words">{item.description || "The source gives no description."}</p>
             <p className="mt-3 text-sm text-muted-foreground">
               This text comes from the source. A plain-English summary has not been written yet.
             </p>
@@ -116,9 +122,9 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
 
       {item.abstract && (
         <details className={`${panel} mt-6 p-5`}>
-          <summary className="cursor-pointer font-semibold">Abstract</summary>
-          <p className="mt-3 leading-relaxed break-words">{item.abstract}</p>
-          <a href={item.url} target="_blank" rel="noopener" className={`${textLink} mt-3 inline-block text-sm`}>Read on arXiv</a>
+          <summary className="-my-3 cursor-pointer py-3 font-semibold">Abstract</summary>
+          <p className="mt-3 max-w-3xl leading-relaxed break-words">{item.abstract}</p>
+          <a href={item.url} target="_blank" rel="noopener" className={`${textLink} mt-1 inline-block py-3 text-sm`}>Read on arXiv</a>
         </details>
       )}
 

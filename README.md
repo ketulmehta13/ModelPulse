@@ -3,8 +3,21 @@
 Tracks what's new and trending in AI: models, research papers and open-source repos,
 with a plain-English summary on every item.
 
-**Status:** step 6 of 9. Models, papers and repos are collected, linked, scored, summarised and shown.
-SEO, automatic runs and the weekly digest come next.
+## How it fits together
+
+```mermaid
+flowchart LR
+  sources["Hugging Face, arXiv, GitHub"] --> ingest
+  subgraph actions["GitHub Actions, every 4 hours"]
+    ingest["Collect, merge, link, score"] --> ai["AI summaries"] --> digest["Weekly digest"]
+  end
+  digest --> db[("MongoDB Atlas")]
+  db --> site["Next.js site on Vercel"]
+  digest -. "refresh pages" .-> site
+  site --> visitors["Visitors and search engines"]
+```
+
+Collection runs in GitHub Actions rather than on Vercel, because it takes longer than a Vercel function may run.
 
 ## Run it locally
 
@@ -31,6 +44,7 @@ The first `db:dev` or `test` run may download MongoDB, which can take a few minu
 | `npm run seed` | Add or refresh the sample items |
 | `npm run seed:clear` | Remove the sample items |
 | `npm test` | Unit and database tests |
+| `npm run test:e2e` | Browser test of the built site. Needs `npm run build`, a filled database and, once, `npx playwright install chromium` |
 | `npm run lint` / `npm run typecheck` | Code checks |
 
 Seeding only touches items whose source id starts with `sample-`. It refuses to run
@@ -75,12 +89,62 @@ grew in the last 24 hours (counted double) and 7 days, on a log scale, plus a sm
 for items under 14 days old. Scores run from 0 to 100 within each type. Growth for older
 items needs at least two runs, and becomes accurate after a week of regular runs.
 
+### Weekly digest
+
+Every run saves the week's ten fastest-growing items of each type, out of those with a summary, for `/weekly/2026-52`.
+Weeks run Monday to Sunday in UTC. When a week ends its list and growth numbers stay as they were.
+`/weekly` leads to the newest one.
+
+### Adding a source
+
+1. Read the source's API docs and terms. Use its API, never its web pages.
+2. Add the adapter's name to `ADAPTERS` in `lib/constants.ts`, and its source to `SOURCES` if it is new.
+3. Create `ingest/adapters/<name>.ts` with an `Adapter` (see `ingest/types.ts`):
+   - `collect()` fetches the raw entries with `getJson` from `lib/http.ts`, which retries and waits on rate limits.
+   - `normalize(raw)` checks one entry with zod and returns it in the shared shape. If it throws, that entry is counted as rejected.
+4. Add it to the list in `ingest/adapters/index.ts`.
+5. Save a real response in `tests/fixtures` and test `normalize` in `tests/ingest.test.ts`.
+6. Try it: `npm run ingest -- --only <name>`.
+
+## Put it online
+
+Do these in order: the first build on Vercel needs a database that can be reached.
+
+1. **MongoDB Atlas.** Create a free cluster and a database user. Under Network Access allow `0.0.0.0/0`, because Vercel and
+   GitHub Actions have no fixed addresses; use a long random password. Copy the connection string and add the
+   database name: `...mongodb.net/modelpulse`.
+2. **GitHub secrets.** In the repository: Settings, Secrets and variables, Actions, Secrets. Add `MONGODB_URI`, `GEMINI_API_KEY`,
+   `GH_SEARCH_TOKEN`, `REVALIDATE_SECRET` and, if you have one, `HF_TOKEN`. `LLM_PROVIDER`, `LLM_MODEL` and
+   `AI_DAILY_LIMIT` are optional and go under Variables.
+3. **First data.** Actions, Ingest, Run workflow. After that it runs by itself every 4 hours.
+4. **Vercel.** Import the repository. Add `MONGODB_URI` and `REVALIDATE_SECRET` (the same value as in GitHub), then deploy.
+5. **Address.** Set `SITE_URL` to the site's public address in both Vercel and the GitHub secrets, then redeploy.
+6. **Google Search Console.** Add the site as a URL-prefix property and verify it. The HTML file method works:
+   put Google's file in `public/`. Then submit `/sitemap.xml` under Sitemaps.
+
+`.github/workflows/ci.yml` runs lint, types, tests and the browser test on every push to `main` and every pull request.
+
+On a private repository, Actions minutes are limited, and each scheduled run uses some. They are free on a public one,
+where GitHub pauses schedules after 60 days without a commit; the Actions tab has a button to turn them back on.
+
+## Search engines
+
+- Only the production site can be indexed (`VERCEL_ENV=production`). Previews and local builds send `noindex`.
+- An item page is indexed only once it has its own AI summary. Filtered, searched and later list pages are never indexed;
+  their canonical address is the plain page.
+- `/sitemap.xml` links the page, item, tag and weekly sitemaps. `/robots.txt` blocks `/api`.
+- Each item has its own share image, and structured data built in `lib/seo.ts`.
+- Pages are cached for an hour. When `REVALIDATE_SECRET` is set, ingest asks the site to refresh as soon as it finishes.
+
+`npm run build` reads the database, so it must be running.
+
 ## Settings (`.env`)
 
 | Key | Needed | Purpose |
 | --- | --- | --- |
 | `MONGODB_URI` | yes | MongoDB connection string |
 | `SITE_URL` | no | Public address of the site, used for links |
+| `REVALIDATE_SECRET` | no | Long random text that lets ingest refresh the site's pages |
 | `HF_TOKEN` | no | Raises the Hugging Face rate limit |
 | `GH_SEARCH_TOKEN` | no | Raises the GitHub search limit from 10 to 30 a minute, and README reads from 60 to 5,000 an hour |
 | `LLM_PROVIDER` | no | `gemini` (default), `groq` or `anthropic` |
@@ -97,3 +161,5 @@ items needs at least two runs, and becomes accurate after a week of regular runs
 | `ingest/` | Data collection: one adapter per source, plus the pipeline |
 | `scripts/` | Sample data and local database |
 | `tests/` | Vitest tests |
+| `e2e/` | Playwright browser test |
+| `.github/workflows/` | Checks on every push, and the scheduled ingest |

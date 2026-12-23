@@ -1,8 +1,10 @@
 import { TypePage, typeMetadata } from "@/app/components/type-page";
 import type { SearchParams } from "@/lib/filters";
 
-export const metadata = typeMetadata("paper");
+type Props = { searchParams: Promise<SearchParams> };
 
-export default function PapersPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+export const generateMetadata = ({ searchParams }: Props) => typeMetadata("paper", searchParams);
+
+export default function PapersPage({ searchParams }: Props) {
   return <TypePage type="paper" searchParams={searchParams} />;
 }

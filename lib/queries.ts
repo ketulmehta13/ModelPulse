@@ -2,8 +2,9 @@ import { Types, type QueryFilter } from "mongoose";
 import { AI_TAGS, DAY_MS, ITEM_TYPES, type AiTag, type ItemType } from "./constants";
 import { connectDb } from "./db";
 import { windowStart, type Filters } from "./filters";
-import { IngestRun, Item, MetricSnapshot, type ItemData } from "./models";
+import { Digest, Item, MetricSnapshot, type ItemData } from "./models";
 import { MAIN_METRIC } from "./scoring";
+import { weekOf } from "./week";
 
 export const PAGE_SIZE = 24;
 const BY_TREND = { "trend.score": -1, _id: -1 } as const;
@@ -26,7 +27,7 @@ export interface CardPage {
   next?: string;
 }
 
-type StoredItem = ItemData & { _id: Types.ObjectId };
+export type StoredItem = ItemData & { _id: Types.ObjectId };
 
 function toCard(item: StoredItem): CardData {
   return {
@@ -105,14 +106,6 @@ export async function getHome() {
   return { top, newThisWeek, tags };
 }
 
-/** When the last successful collection finished. */
-export async function getLastUpdated(): Promise<Date | undefined> {
-  await connectDb();
-  const run = await IngestRun.findOne({ finishedAt: { $exists: true }, error: { $exists: false } })
-    .sort({ finishedAt: -1 }).select("finishedAt").lean();
-  return run?.finishedAt ?? undefined;
-}
-
 /** Tags in use, in the fixed order, with how many items each has. */
 export async function getTagCounts(): Promise<{ tag: AiTag; count: number }[]> {
   await connectDb();
@@ -139,6 +132,15 @@ export async function getLicenses(): Promise<string[]> {
 export async function getItem(type: ItemType, slug: string): Promise<StoredItem | null> {
   await connectDb();
   return (await Item.findOne({ slug, type, status: { $ne: "hidden" } }).lean()) as StoredItem | null;
+}
+
+const SITEMAP_LIMIT = 50_000;
+
+/** Items search engines may index: visible, with their own summary. Matches isIndexable(). */
+export async function getIndexableItems(): Promise<Pick<StoredItem, "type" | "slug" | "ai">[]> {
+  await connectDb();
+  return Item.find({ status: { $ne: "hidden" }, "ai.summary": { $exists: true } })
+    .sort({ "ai.generatedAt": -1 }).limit(SITEMAP_LIMIT).select("type slug ai.generatedAt").lean() as Promise<StoredItem[]>;
 }
 
 /** The linked paper, models and repos, then popular items that share a tag. */
@@ -174,4 +176,36 @@ export async function getHistory(item: Pick<StoredItem, "_id" | "type">, now = n
     { $sort: { _id: 1 } },
   ]);
   return rows.map((row) => ({ date: row._id.toISOString(), value: row.value }));
+}
+
+export type DigestEntry = CardData & { growth: number };
+export interface DigestPage {
+  entries: DigestEntry[];
+  current: boolean;
+  older?: string;
+  newer?: string;
+}
+
+/** Every week that has a digest, newest first. */
+export async function getDigestWeeks(): Promise<{ week: string; updatedAt: Date }[]> {
+  await connectDb();
+  return Digest.find().sort({ week: -1 }).select("week updatedAt -_id").lean();
+}
+
+/** A week's list in its saved order, without items hidden since. */
+export async function getDigest(week: string, now = new Date()): Promise<DigestPage | null> {
+  await connectDb();
+  const digest = await Digest.findOne({ week }).lean();
+  if (!digest) return null;
+  const [found, older, newer] = await Promise.all([
+    Item.find({ _id: { $in: digest.entries.map((entry) => entry.itemId) }, status: { $ne: "hidden" } }).select(CARD_FIELDS).lean(),
+    Digest.findOne({ week: { $lt: week } }).sort({ week: -1 }).select("week").lean(),
+    Digest.findOne({ week: { $gt: week } }).sort({ week: 1 }).select("week").lean(),
+  ]);
+  const cards = new Map((found as StoredItem[]).map((item) => [String(item._id), toCard(item)]));
+  const entries = digest.entries.flatMap(({ itemId, growth }) => {
+    const card = cards.get(String(itemId));
+    return card ? [{ ...card, growth }] : [];
+  });
+  return { entries, current: week === weekOf(now), older: older?.week, newer: newer?.week };
 }

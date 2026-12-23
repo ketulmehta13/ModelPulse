@@ -14,10 +14,10 @@ export function TypeBadge({ type }: { type: ItemType }) {
 export function TagList({ tags, className = "" }: { tags: AiTag[]; className?: string }) {
   if (tags.length === 0) return null;
   return (
-    <ul aria-label="Tags" className={`flex flex-wrap gap-1.5 ${className}`}>
+    <ul aria-label="Tags" className={`flex flex-wrap gap-2 lg:gap-1.5 ${className}`}>
       {tags.map((tag) => (
         <li key={tag}>
-          <Link href={tagPath(tag)} prefetch={false} className={`${chip} hover:text-foreground`}>{tagLabel(tag)}</Link>
+          <Link href={tagPath(tag)} prefetch={false} className={`${chip} min-h-8 hover:text-foreground lg:min-h-0`}>{tagLabel(tag)}</Link>
         </li>
       ))}
     </ul>

@@ -1,16 +1,26 @@
 import Link from "next/link";
 import { tagLabel, tagPath, TYPE_INFO } from "@/lib/display";
 import { getHome } from "@/lib/queries";
+import { pageMetadata, website } from "@/lib/seo";
 import { ItemGrid } from "./components/item-card";
+import { JsonLd } from "./components/json-ld";
 import { SearchForm } from "./components/search-form";
 import { chip, sectionTitle, textLink } from "./ui";
 
-export const dynamic = "force-dynamic"; // cached with on-demand refresh in step 7
+// Ingest refreshes the page when it finishes; this is the fallback.
+export const revalidate = 3600;
+
+export const metadata = pageMetadata({
+  title: "ModelPulse: What's New and Trending in AI",
+  description: "See which AI models, research papers and open-source repos are taking off right now, each explained in plain English.",
+  path: "/",
+});
 
 export default async function Home() {
   const { top, newThisWeek, tags } = await getHome();
   return (
     <>
+      <JsonLd data={website()} />
       <section className="hero-glow py-10 sm:py-14">
         <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">What&apos;s trending in AI</h1>
         <p className="mt-3 max-w-xl text-muted-foreground sm:text-lg">
@@ -18,10 +28,10 @@ export default async function Home() {
         </p>
         <SearchForm />
         {tags.length > 0 && (
-          <ul aria-label="Browse by tag" className="mt-5 flex flex-wrap gap-1.5">
+          <ul aria-label="Browse by tag" className="mt-5 flex flex-wrap gap-2 lg:gap-1.5">
             {tags.map(({ tag, count }) => (
               <li key={tag}>
-                <Link href={tagPath(tag)} prefetch={false} className={`${chip} gap-1.5 hover:text-foreground`}>
+                <Link href={tagPath(tag)} prefetch={false} className={`${chip} min-h-8 gap-1.5 hover:text-foreground lg:min-h-0`}>
                   {tagLabel(tag)} <span aria-label={`${count} items`}>{count}</span>
                 </Link>
               </li>
@@ -34,7 +44,7 @@ export default async function Home() {
         <section key={type} className="mb-12">
           <div className="mb-3 flex items-baseline justify-between gap-4">
             <h2 className={sectionTitle}>Trending {TYPE_INFO[type].plural.toLowerCase()} today</h2>
-            <Link href={TYPE_INFO[type].path} className={`${textLink} shrink-0 text-sm`}>
+            <Link href={TYPE_INFO[type].path} className={`${textLink} -my-3 shrink-0 py-3 text-sm`}>
               See all<span className="sr-only"> {TYPE_INFO[type].plural.toLowerCase()}</span>
             </Link>
           </div>

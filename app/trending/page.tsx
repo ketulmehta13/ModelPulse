@@ -4,17 +4,26 @@ import { AI_TAGS, ITEM_TYPES } from "@/lib/constants";
 import { tagLabel, TYPE_INFO } from "@/lib/display";
 import { first, parseFilters, withFilters, type SearchParams } from "@/lib/filters";
 import { getLicenses, listItems } from "@/lib/queries";
+import { breadcrumbs, pageMetadata } from "@/lib/seo";
 import { ItemList } from "../components/item-list";
+import { JsonLd } from "../components/json-ld";
 import { field, pageTitle, panel, primaryButton, secondaryButton } from "../ui";
 
-export const metadata: Metadata = {
-  title: "Trending in AI",
-  description: "The fastest-growing AI models, papers and open-source repos. Filter by type, tag, license and date.",
-};
+type Props = { searchParams: Promise<SearchParams> };
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const params = await searchParams;
+  return pageMetadata({
+    title: "Trending in AI: Models, Papers & Repos | ModelPulse",
+    description: "The fastest-growing AI models, papers and open-source repos. Filter by type, tag, license and date.",
+    path: "/trending",
+    indexable: !Object.values(parseFilters(params)).some(Boolean) && !first(params.cursor),
+  });
+}
 
 const label = "mb-1 block text-xs text-muted-foreground";
 
-export default async function TrendingPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+export default async function TrendingPage({ searchParams }: Props) {
   const params = await searchParams;
   const filters = parseFilters(params);
   const cursor = first(params.cursor);
@@ -26,6 +35,7 @@ export default async function TrendingPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="py-8 sm:py-10">
+      <JsonLd data={breadcrumbs(["Trending", "/trending"])} />
       <h1 className={pageTitle}>{filters.q ? <>Results for “{filters.q}”</> : "Trending"}</h1>
       <p className="mt-2 mb-6 text-muted-foreground">Ranked by recent growth, not total size.</p>
 
@@ -65,7 +75,7 @@ export default async function TrendingPage({ searchParams }: { searchParams: Pro
             <option value="30d">Last 30 days</option>
           </select>
         </div>
-        <label className="col-span-2 flex min-h-10 items-center gap-2 text-sm">
+        <label className="col-span-2 flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" name="open" value="1" defaultChecked={Boolean(filters.open)} className="size-4 accent-primary" />
           Open weights only
         </label>

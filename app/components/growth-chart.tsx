@@ -81,7 +81,7 @@ export function GrowthChart({ points, type, metric }: { points: HistoryPoint[]; 
         </div>
       </div>
       <details className="mt-3 text-sm">
-        <summary className="w-fit cursor-pointer text-muted-foreground hover:text-foreground">Show as table</summary>
+        <summary className="-my-3 w-fit cursor-pointer py-3 text-muted-foreground hover:text-foreground">Show as table</summary>
         <div className="mt-2 max-h-60 overflow-y-auto">
           <table className="w-full text-left tabular-nums">
             <thead className="text-muted-foreground">

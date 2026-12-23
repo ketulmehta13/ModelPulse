@@ -3,7 +3,7 @@
 
 :root {
   --background: #fafafa;
-  --canvas-dot: #e4e4e7;
+  --canvas-dot: #cdcdd4;
   --foreground: #18181b;          /* headings + body: neutral, never red */
   --card: #ffffff;
   --card-foreground: #18181b;
@@ -32,7 +32,7 @@
 
 .dark {
   --background: #0b0b0c;
-  --canvas-dot: #1c1c1f;
+  --canvas-dot: #303036;
   --foreground: #ededef;
   --card: #161618;
   --card-foreground: #ededef;
@@ -91,6 +91,15 @@ body {
   background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
   background-size: 24px 24px;
   color: var(--foreground);
+}
+
+/* Same dots on the footer, fading in from a clean top edge. */
+.footer-canvas {
+  background-color: var(--card);
+  background-image:
+    linear-gradient(to bottom, var(--card) 15%, transparent),
+    radial-gradient(var(--canvas-dot) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
 }
 
 /* Soft coral glow behind the hero only. */

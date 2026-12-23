@@ -31,6 +31,7 @@ export function ItemList({ firstPage, filters, path }: { firstPage: CardPage; fi
 
   return (
     <>
+      <h2 className="sr-only">Results</h2>
       <ItemGrid items={page.items} />
       <div className="mt-8 text-center" aria-live="polite">
         {failed && <p className="mb-3 text-sm text-muted-foreground">Could not load more. Please try again.</p>}

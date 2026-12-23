@@ -1,21 +1,17 @@
-import type { Metadata } from "next";
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { breadcrumbs, pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import { Icon, type IconName } from "../components/icons";
 import { JsonLd } from "../components/json-ld";
 import { GITHUB, LINKEDIN, PORTFOLIO, REQUEST_FORM } from "../links";
-import { pageTitle, panel, sectionTitle, textLink } from "../ui";
+import { pageTitle, panel, secondaryButton, sectionTitle, textLink } from "../ui";
 
 const TITLE = "About ModelPulse – How It Works & Data Sources";
 const DESCRIPTION =
   "How ModelPulse collects, ranks and explains new AI models, research papers and open-source repos, where the data comes from, and how to request a correction.";
 
-export const metadata: Metadata = {
-  title: { absolute: TITLE },
-  description: DESCRIPTION,
-  alternates: { canonical: siteUrl("/about") },
-};
+export const metadata = pageMetadata({ title: TITLE, description: DESCRIPTION, path: "/about" });
 
 const WHY = [
   "AI moves faster than anyone can follow. Hundreds of new papers land on arXiv every day, new models appear on Hugging Face every hour, and new repos trend on GitHub every week. Most of it is written for researchers, and most AI news is either hype or behind a paywall.",
@@ -43,8 +39,8 @@ const SOURCES = [
 ];
 
 const PROFILES = [
-  { label: "Portfolio", text: "ketul.me", href: PORTFOLIO },
-  { label: "GitHub", text: "ketulmehta13", href: GITHUB },
+  { text: "ketul.me", href: PORTFOLIO },
+  { text: "GitHub", href: GITHUB },
   { text: "LinkedIn", href: LINKEDIN },
 ];
 
@@ -55,101 +51,101 @@ const ABOUT_PAGE = {
   url: siteUrl("/about"),
   author: { "@type": "Person", name: "Ketul Mehta", url: PORTFOLIO, sameAs: [GITHUB, LINKEDIN] },
 };
-const BREADCRUMBS = {
-  "@type": "BreadcrumbList",
-  itemListElement: [
-    { "@type": "ListItem", position: 1, name: "Home", item: siteUrl("/") },
-    { "@type": "ListItem", position: 2, name: "About", item: siteUrl("/about") },
-  ],
-};
 
 function ExternalLink({ href, className, children }: { href: string; className: string; children: ReactNode }) {
   return <a href={href} target="_blank" rel="noopener noreferrer" className={className}>{children}</a>;
 }
 
+/** Heading on the left and content on the right; stacked on small screens. */
+function Row({ id, heading, children }: { id?: string; heading: string; children: ReactNode }) {
+  return (
+    <section id={id} className="grid scroll-mt-24 gap-4 border-t border-border py-8 lg:grid-cols-[16rem_1fr] lg:gap-10 lg:scroll-mt-14">
+      <h2 className={sectionTitle}>{heading}</h2>
+      <div className="min-w-0">{children}</div>
+    </section>
+  );
+}
+
 export default function AboutPage() {
   return (
-    <div className="py-8 leading-relaxed sm:py-10">
+    <div className="pt-8 leading-relaxed sm:pt-10">
       <JsonLd data={ABOUT_PAGE} />
-      <JsonLd data={BREADCRUMBS} />
+      <JsonLd data={breadcrumbs(["About", "/about"])} />
 
       <h1 className={pageTitle}>About ModelPulse</h1>
-      <p className="mt-3 max-w-2xl text-muted-foreground sm:text-lg">
+      <p className="mt-3 mb-8 max-w-2xl text-muted-foreground sm:text-lg">
         ModelPulse tracks new and trending AI models, research papers and open-source repos, and explains each one in
         plain English.
       </p>
 
-      <h2 className={`${sectionTitle} mt-10`}>Why we built this</h2>
-      <div className="mt-3 max-w-prose space-y-4 text-muted-foreground">
-        {WHY.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-      </div>
+      <Row heading="Why we built this">
+        <div className="max-w-3xl space-y-4 text-muted-foreground">
+          {WHY.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+        </div>
+      </Row>
 
-      <h2 className={`${sectionTitle} mt-10`}>Our principles</h2>
-      <ul className="mt-4 grid gap-4 sm:grid-cols-2">
-        {PRINCIPLES.map(({ icon, name, text }) => (
-          <li key={name} className={`${panel} p-5`}>
-            <Icon name={icon} className="size-5 text-primary" />
-            <h3 className="mt-3 font-bold">{name}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">{text}</p>
-          </li>
-        ))}
-      </ul>
+      <Row heading="Our principles">
+        <ul className={`${panel} grid gap-x-8 gap-y-6 p-5 sm:grid-cols-2 sm:p-6`}>
+          {PRINCIPLES.map(({ icon, name, text }) => (
+            <li key={name} className="flex gap-3">
+              <Icon name={icon} className="mt-0.5 size-5 shrink-0 text-primary" />
+              <div>
+                <h3 className="font-semibold">{name}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Row>
 
-      <h2 id="how-it-works" className={`${sectionTitle} mt-10 scroll-mt-28`}>How it works</h2>
-      <ol className="mt-4 grid gap-4 sm:grid-cols-3">
-        {STEPS.map(({ name, text }) => (
-          <li key={name} className={`${panel} p-5`}>
-            <h3 className="font-semibold">{name}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">{text}</p>
-          </li>
-        ))}
-      </ol>
+      <Row id="how-it-works" heading="How it works">
+        <ol className={`${panel} grid gap-x-8 gap-y-6 p-5 sm:grid-cols-3 sm:p-6`}>
+          {STEPS.map(({ name, text }, i) => (
+            <li key={name}>
+              <h3 className="font-semibold"><span className="mr-2 text-primary" aria-hidden="true">{i + 1}</span>{name}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{text}</p>
+            </li>
+          ))}
+        </ol>
+      </Row>
 
-      <h2 id="data-sources" className={`${sectionTitle} mt-10 scroll-mt-28`}>Data sources</h2>
-      <ul className="mt-3 list-disc space-y-1 pl-5">
-        {SOURCES.map(({ name, href }) => (
-          <li key={name}><ExternalLink href={href} className={textLink}>{name}</ExternalLink></li>
-        ))}
-      </ul>
-      <p className="mt-3 text-muted-foreground">Thank you to arXiv for use of its open access interoperability.</p>
+      <Row id="data-sources" heading="Data sources">
+        <ul className="flex flex-wrap gap-2">
+          {SOURCES.map(({ name, href }) => (
+            <li key={name}><ExternalLink href={href} className={secondaryButton}>{name}</ExternalLink></li>
+          ))}
+        </ul>
+        <p className="mt-3 text-sm text-muted-foreground">Thank you to arXiv for use of its open access interoperability.</p>
+      </Row>
 
-      <h2 className={`${sectionTitle} mt-10`}>Data accuracy &amp; opt-out</h2>
-      <p className="mt-3 max-w-2xl text-muted-foreground">
-        All models, papers and repositories on ModelPulse come from public APIs, and every page links back to its
-        original source. Summaries are generated by AI and may contain mistakes. Always check the source before relying
-        on them. If you are an author or maintainer and want an item corrected or removed, send a request through our{" "}
-        <a href={REQUEST_FORM} className={`${textLink} font-semibold`}>Correction &amp; removal form</a>.
-      </p>
+      <Row heading="Data accuracy &amp; opt-out">
+        <p className="max-w-3xl text-muted-foreground">
+          All models, papers and repositories on ModelPulse come from public APIs, and every page links back to its
+          original source. Summaries are generated by AI and may contain mistakes. Always check the source before relying
+          on them. If you are an author or maintainer and want an item corrected or removed, send a request through our{" "}
+          <a href={REQUEST_FORM} className={`${textLink} font-semibold`}>Correction &amp; removal form</a>.
+        </p>
+      </Row>
 
-      <hr className="my-10 border-border" />
-
-      <section aria-label="Built and maintained by" className={`${panel} flex flex-col gap-4 p-5 sm:flex-row`}>
-        <Image
-          src="https://github.com/ketulmehta13.png"
-          alt="Ketul Mehta"
-          width={64}
-          height={64}
-          className="size-16 shrink-0 rounded-full border border-border"
-        />
-        <div className="min-w-0">
-          <p className="text-sm text-muted-foreground">Built and maintained by</p>
-          <p className="text-lg font-semibold text-foreground">Ketul Mehta</p>
-          <p className="text-sm text-muted-foreground">Full-stack developer · B.E. CSE, LJ University · Ahmedabad, India</p>
-          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-            {PROFILES.map(({ label, text, href }) => (
+      <Row heading="Built by">
+        <div className="flex flex-wrap items-center gap-x-3">
+          <Image
+            src="https://github.com/ketulmehta13.png"
+            alt=""
+            width={40}
+            height={40}
+            className="size-10 rounded-full border border-border"
+          />
+          <p className="mr-3 font-semibold">Ketul Mehta</p>
+          <ul className="flex flex-wrap gap-x-5 text-sm">
+            {PROFILES.map(({ text, href }) => (
               <li key={href}>
-                {label && <span className="text-muted-foreground">{label}: </span>}
-                <ExternalLink
-                  href={href}
-                  className="text-foreground underline underline-offset-4 transition-colors duration-150 hover:text-link"
-                >
-                  {text}
-                </ExternalLink>
+                <ExternalLink href={href} className={`${textLink} inline-flex min-h-11 items-center`}>{text}</ExternalLink>
               </li>
             ))}
           </ul>
         </div>
-      </section>
+      </Row>
     </div>
   );
 }

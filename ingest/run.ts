@@ -1,9 +1,12 @@
 import { parseArgs } from "node:util";
 import { connectDb, disconnectDb } from "../lib/db";
 import { env } from "../lib/env";
+import { postJson } from "../lib/http";
 import { getLlm } from "../lib/llm";
 import { ensureIndexes } from "../lib/models";
+import { siteUrl } from "../lib/site";
 import { adapters } from "./adapters";
+import { saveDigest } from "./digest";
 import { enrichItems } from "./enrich";
 import { runPipeline } from "./pipeline";
 import type { Adapter } from "./types";
@@ -26,6 +29,18 @@ async function summarise(): Promise<boolean> {
   return !report.error;
 }
 
+/** Asks the site to show the new data now instead of within the hour. */
+async function refreshSite() {
+  const secret = env().REVALIDATE_SECRET;
+  if (!secret) return;
+  try {
+    await postJson(siteUrl("/api/revalidate"), { authorization: `Bearer ${secret}` }, {}, 15_000);
+    console.log("site refreshed");
+  } catch (error) {
+    console.warn(`could not refresh the site: ${(error as Error).message}. It updates by itself within an hour.`);
+  }
+}
+
 async function main() {
   const { only } = parseArgs({ options: { only: { type: "string" } } }).values;
   const chosen = adapters.filter((a) => !only || a.name === only);
@@ -37,6 +52,8 @@ async function main() {
   await ensureIndexes();
   const collected = chosen.length === 0 || (await collect(chosen));
   const summarised = (only && only !== SUMMARIES) || (await summarise());
+  console.log(`weekly digest: ${await saveDigest(new Date())} items`);
+  await refreshSite();
   // Fails the job, so a scheduled run shows up as red.
   if (!collected || !summarised) process.exitCode = 1;
 }

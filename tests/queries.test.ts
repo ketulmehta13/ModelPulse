@@ -2,10 +2,10 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { axis } from "@/lib/chart";
 import { connectDb, disconnectDb } from "@/lib/db";
-import { formatTimeIst } from "@/lib/display";
 import { parseFilters, withFilters } from "@/lib/filters";
-import { ensureIndexes, IngestRun, Item, MetricSnapshot } from "@/lib/models";
-import { getHistory, getHome, getItem, getLastUpdated, getRelated, getTagCounts, listItems } from "@/lib/queries";
+import { ensureIndexes, Item, MetricSnapshot } from "@/lib/models";
+import { getHistory, getHome, getIndexableItems, getItem, getRelated, getTagCounts, listItems } from "@/lib/queries";
+import { isIndexable } from "@/lib/visibility";
 import { topicsFor } from "@/lib/topics";
 import { buildSample } from "@/scripts/build-sample";
 
@@ -65,16 +65,11 @@ describe("pages", () => {
     const ids = [...top.flatMap((g) => g.items), ...newThisWeek].map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
-  it("reports the last collection that worked, in Indian time", async () => {
-    const [good, failed] = [new Date("2026-12-23T08:35:00Z"), new Date("2026-12-23T12:35:00Z")];
-    await IngestRun.create([
-      { source: "arxiv", startedAt: good, finishedAt: good },
-      { source: "arxiv", startedAt: failed, finishedAt: failed, error: "down" },
-      { source: "arxiv", startedAt: failed },
-    ]);
-    expect(await getLastUpdated()).toEqual(good);
-    expect(formatTimeIst(good, failed)).toBe("14:05 IST");
-    expect(formatTimeIst(good, new Date("2026-12-26T12:35:00Z"))).toBe("23 Dec, 14:05 IST");
+  it("lists exactly the items search engines may index", async () => {
+    const all = await Item.find().lean();
+    const expected = all.filter(isIndexable).map((i) => i.slug).sort();
+    expect(expected.length).toBeGreaterThan(0);
+    expect((await getIndexableItems()).map((i) => i.slug).sort()).toEqual(expected);
   });
   it("finds related items: linked first, never itself", async () => {
     const item = (await getItem("model", "sample-northlight-router-8b-instruct"))!;

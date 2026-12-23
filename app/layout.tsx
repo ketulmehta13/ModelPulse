@@ -2,19 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import "./globals.css";
+import { isLive, siteUrl } from "@/lib/site";
 import { Footer } from "./footer";
 import { Nav } from "./nav";
 import { ThemeToggle } from "./theme-toggle";
+import { container } from "./ui";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl("/")),
   title: { default: "ModelPulse: what's new and trending in AI", template: "%s | ModelPulse" },
   description: "What's new and trending in AI models, papers and open-source repos.",
-  // Kept out of search until summaries and the SEO step are ready.
-  robots: { index: false },
+  robots: { index: isLive() },
 };
-
-// The footer shows the last update, so even static pages are refreshed now and then.
-export const revalidate = 600;
 
 // Runs before first paint so the page never flashes the wrong theme.
 const themeScript = `(()=>{let t;try{t=localStorage.getItem("theme")}catch{}
@@ -29,7 +28,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       {/* Extensions such as ColorZilla add attributes to <body> before React loads. */}
       <body suppressHydrationWarning>
         <header className="sticky top-0 z-10 border-b border-border bg-surface backdrop-blur">
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center px-4 sm:gap-8">
+          <div className={`${container} flex flex-wrap items-center sm:gap-6 lg:gap-8`}>
             <Link href="/" className="flex h-12 items-center gap-2 font-semibold tracking-tight">
               <span className="pulse-dot" aria-hidden="true" />
               ModelPulse
@@ -38,7 +37,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <div className="ml-auto"><ThemeToggle /></div>
           </div>
         </header>
-        <main className="mx-auto max-w-5xl px-4 pb-16">{children}</main>
+        <main className={`${container} pb-16`}>{children}</main>
         <Footer />
       </body>
     </html>

@@ -8,9 +8,9 @@ const unsetIfEmpty = (value: unknown) => (value === "" ? undefined : value);
 
 const schema = z.object({
   MONGODB_URI: z.string().regex(/^mongodb(\+srv)?:\/\//, "must start with mongodb:// or mongodb+srv://"),
-  SITE_URL: z.url().default("http://localhost:3000").transform((url) => url.replace(/\/+$/, "")),
   HF_TOKEN: optionalKey,
   GH_SEARCH_TOKEN: optionalKey,
+  REVALIDATE_SECRET: optionalKey,
   LLM_PROVIDER: z.preprocess(unsetIfEmpty, z.enum(LLM_PROVIDERS).default("gemini")),
   LLM_MODEL: optionalKey,
   GEMINI_API_KEY: optionalKey,
