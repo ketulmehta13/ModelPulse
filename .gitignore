@@ -1,0 +1,19 @@
+node_modules/
+.next/
+out/
+coverage/
+test-results/
+playwright-report/
+.dev-db/
+.vercel/
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo
+next-env.d.ts
+# Written by `next dev`
+AGENTS.md
+.DS_Store
+.claude/
+.playwright-mcp/

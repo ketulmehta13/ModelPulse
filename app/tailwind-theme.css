@@ -1,0 +1,24 @@
+/* Theme tokens as Tailwind utilities: bg-card, text-muted-foreground, rounded-card, shadow-card... */
+
+/* dark: utilities follow the class on <html>, not the system setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-background-deep: var(--background-deep);
+  --color-card: var(--card);
+  --color-card-elevated: var(--card-elevated);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-hairline: var(--hairline);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --radius-hero: var(--radius-hero); --radius-card: var(--radius-card);
+  --radius-panel: var(--radius-panel); --radius-control: var(--radius-control);
+  --shadow-hero: var(--shadow-hero); --shadow-card: var(--shadow-card); --shadow-popover: var(--shadow-popover);
+  --font-sans: var(--font-sans);
+}
