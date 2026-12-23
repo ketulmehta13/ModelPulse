@@ -9,12 +9,13 @@ const NAV = [
   { href: "/models", label: "Models" },
   { href: "/papers", label: "Papers" },
   { href: "/repos", label: "Repos" },
+  { href: "/about", label: "About" },
 ];
 
 export function Nav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Main" className="order-last flex w-full gap-4 text-sm sm:order-none sm:w-auto sm:gap-6">
+    <nav aria-label="Main" className="order-last flex w-full justify-between gap-2 text-sm sm:order-none sm:w-auto sm:justify-start sm:gap-6">
       {NAV.map(({ href, label }) => {
         const exact = pathname === href;
         const active = exact || (href !== "/" && pathname.startsWith(`${href}/`));

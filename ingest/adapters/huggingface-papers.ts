@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { DAY_MS } from "../../lib/constants";
-import { getJson, huggingfaceHeaders } from "../http";
+import { getJson, huggingfaceHeaders } from "../../lib/http";
 import { excerpt, squash } from "../text";
 import type { Adapter } from "../types";
 

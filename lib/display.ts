@@ -1,4 +1,4 @@
-import type { AiTag, ItemType } from "./constants";
+import { DAY_MS, type AiTag, type ItemType } from "./constants";
 
 export const TYPE_INFO: Record<ItemType, { label: string; plural: string; path: string; open: string; metric: string }> = {
   model: { label: "Model", plural: "Models", path: "/models", open: "View on Hugging Face", metric: "Likes" },
@@ -18,14 +18,18 @@ export function tagLabel(tag: AiTag): string {
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 const full = new Intl.NumberFormat("en");
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const time = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC",
-});
+const timeIst = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
+const dayIst = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
 export const formatCompact = (value: number) => compact.format(value);
 export const formatNumber = (value: number) => full.format(value);
 export const formatDate = (date: Date | string) => day.format(new Date(date));
-export const formatTime = (date: Date) => `${time.format(date)} UTC`;
+
+/** "14:05 IST", with the day in front once a bare time would mislead. */
+export function formatTimeIst(date: Date, now = new Date()): string {
+  const time = `${timeIst.format(date)} IST`;
+  return now.getTime() - date.getTime() < DAY_MS ? time : `${dayIst.format(date)}, ${time}`;
+}
 
 /** "Ada Lovelace", "Ada Lovelace and Alan Turing", "Ada Lovelace and 4 more" */
 export function formatOwners(owners: string[]): string {

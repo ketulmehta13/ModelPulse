@@ -11,6 +11,8 @@ const aiSchema = new Schema(
     model: { type: String, required: true },
     generatedAt: { type: Date, required: true },
     contentHash: { type: String, required: true },
+    // When the source text was last compared with contentHash.
+    checkedAt: { type: Date },
   },
   { _id: false },
 );
@@ -43,6 +45,8 @@ const itemSchema = new Schema(
       delta7d: { type: Number, default: 0 },
     },
     ai: { type: aiSchema },
+    // Set when no usable summary could be written, so the item isn't retried on every run.
+    aiSkippedAt: { type: Date },
     // arXiv ids the source mentions. Kept so a link can be made later,
     // when the paper itself arrives after the model or repo.
     arxivIds: { type: [String], default: [] },

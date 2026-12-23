@@ -1,13 +1,16 @@
-import { env } from "../lib/env";
+import { env } from "./env";
 
 const TIMEOUT_MS = 30_000;
 const MAX_WAIT_MS = 90_000; // GitHub search limits reset every minute
 
 export class HttpError extends Error {
-  constructor(readonly status: number, url: string, readonly retryAfterMs?: number) {
+  constructor(readonly status: number, url: string, readonly retryAfterMs?: number, readonly body = "") {
     super(`HTTP ${status} from ${new URL(url).host}`);
   }
 }
+
+/** For failures that asking again can't fix. */
+export class FinalError extends Error {}
 
 export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -16,6 +19,7 @@ export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(r
  * GitHub also reports rate limits as 403, but then says when to try again.
  */
 function canRetry(error: unknown): boolean {
+  if (error instanceof FinalError) return false;
   if (!(error instanceof HttpError)) return true;
   if (error.status === 403) return error.retryAfterMs !== undefined;
   return error.status === 408 || error.status === 429 || error.status >= 500;
@@ -43,14 +47,30 @@ function waitFrom(headers: Headers): number | undefined {
   return undefined;
 }
 
-/** One request, no retry. Throws HttpError unless the answer is 2xx. */
-export async function fetchOnce(url: string, headers: Record<string, string> = {}): Promise<Response> {
-  const response = await fetch(url, {
-    headers: { "user-agent": "ModelPulse", ...headers },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  if (!response.ok) throw new HttpError(response.status, url, waitFrom(response.headers));
+async function send(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    throw new HttpError(response.status, url, waitFrom(response.headers), body);
+  }
   return response;
+}
+
+/** One request, no retry. Throws HttpError unless the answer is 2xx. */
+export function fetchOnce(url: string, headers: Record<string, string> = {}): Promise<Response> {
+  return send(url, { headers: { "user-agent": "ModelPulse", ...headers } }, TIMEOUT_MS);
+}
+
+/** One JSON POST, no retry. */
+export async function postJson(
+  url: string, headers: Record<string, string>, body: unknown, timeoutMs = TIMEOUT_MS,
+): Promise<unknown> {
+  const init = {
+    method: "POST",
+    headers: { "content-type": "application/json", "user-agent": "ModelPulse", ...headers },
+    body: JSON.stringify(body),
+  };
+  return (await send(url, init, timeoutMs)).json();
 }
 
 export function getJson(url: string, headers: Record<string, string> = {}): Promise<unknown> {

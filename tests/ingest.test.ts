@@ -4,7 +4,7 @@ import { github } from "@/ingest/adapters/github";
 import { huggingfaceModels } from "@/ingest/adapters/huggingface-models";
 import { huggingfacePapers } from "@/ingest/adapters/huggingface-papers";
 import { dedupe } from "@/ingest/dedupe";
-import { fetchOnce, HttpError, withRetry } from "@/ingest/http";
+import { fetchOnce, HttpError, withRetry } from "@/lib/http";
 import { excerpt, findArxivIds } from "@/ingest/text";
 import { labelled, unlabelled } from "./fixtures/hf-models";
 import { repo } from "./fixtures/github";

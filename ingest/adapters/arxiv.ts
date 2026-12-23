@@ -1,6 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
 import { z } from "zod";
-import { fetchOnce, sleep, withRetry } from "../http";
+import { fetchOnce, sleep, withRetry } from "../../lib/http";
 import { excerpt, squash } from "../text";
 import type { Adapter } from "../types";
 

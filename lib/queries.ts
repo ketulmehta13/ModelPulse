@@ -2,7 +2,7 @@ import { Types, type QueryFilter } from "mongoose";
 import { AI_TAGS, DAY_MS, ITEM_TYPES, type AiTag, type ItemType } from "./constants";
 import { connectDb } from "./db";
 import { windowStart, type Filters } from "./filters";
-import { Item, MetricSnapshot, type ItemData } from "./models";
+import { IngestRun, Item, MetricSnapshot, type ItemData } from "./models";
 import { MAIN_METRIC } from "./scoring";
 
 export const PAGE_SIZE = 24;
@@ -92,10 +92,9 @@ export async function listItems(filters: Filters, cursor?: string, limit = PAGE_
 
 export async function getHome() {
   const now = new Date();
-  const [top, tags, lastUpdated] = await Promise.all([
+  const [top, tags] = await Promise.all([
     Promise.all(ITEM_TYPES.map(async (type) => ({ type, items: await findCards({ type }, 6) }))),
     getTagCounts(),
-    getLastUpdated(),
   ]);
   const shown = top.flatMap((group) => group.items.map((item) => new Types.ObjectId(item.id)));
   const fresh = await Promise.all(
@@ -103,13 +102,15 @@ export async function getHome() {
   );
   // One of each type in turn: model, paper, repo, model...
   const newThisWeek = [0, 1, 2].flatMap((row) => fresh.flatMap((list) => list[row] ?? []));
-  return { top, newThisWeek, tags, lastUpdated };
+  return { top, newThisWeek, tags };
 }
 
+/** When the last successful collection finished. */
 export async function getLastUpdated(): Promise<Date | undefined> {
   await connectDb();
-  const latest = await Item.findOne().sort({ lastSeenAt: -1 }).select("lastSeenAt").lean();
-  return latest?.lastSeenAt;
+  const run = await IngestRun.findOne({ finishedAt: { $exists: true }, error: { $exists: false } })
+    .sort({ finishedAt: -1 }).select("finishedAt").lean();
+  return run?.finishedAt ?? undefined;
 }
 
 /** Tags in use, in the fixed order, with how many items each has. */

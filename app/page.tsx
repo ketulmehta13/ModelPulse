@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatTime, tagLabel, tagPath, TYPE_INFO } from "@/lib/display";
+import { tagLabel, tagPath, TYPE_INFO } from "@/lib/display";
 import { getHome } from "@/lib/queries";
 import { ItemGrid } from "./components/item-card";
 import { SearchForm } from "./components/search-form";
@@ -8,7 +8,7 @@ import { chip, sectionTitle, textLink } from "./ui";
 export const dynamic = "force-dynamic"; // cached with on-demand refresh in step 7
 
 export default async function Home() {
-  const { top, newThisWeek, tags, lastUpdated } = await getHome();
+  const { top, newThisWeek, tags } = await getHome();
   return (
     <>
       <section className="hero-glow py-10 sm:py-14">
@@ -48,7 +48,6 @@ export default async function Home() {
           <ItemGrid items={newThisWeek} />
         </section>
       )}
-      {lastUpdated && <p className="text-sm text-muted-foreground">Last updated {formatTime(lastUpdated)}</p>}
     </>
   );
 }

@@ -3,12 +3,12 @@
 Tracks what's new and trending in AI: models, research papers and open-source repos,
 with a plain-English summary on every item.
 
-**Status:** step 5 of 9. Models, papers and repos are collected, linked, scored and shown.
-AI summaries, SEO, automatic runs and the weekly digest come next.
+**Status:** step 6 of 9. Models, papers and repos are collected, linked, scored, summarised and shown.
+SEO, automatic runs and the weekly digest come next.
 
 ## Run it locally
 
-Needs Node.js 22.9 or newer. No accounts or keys.
+Needs Node.js 22.9 or newer. No accounts or keys, except one for AI summaries.
 
 ```bash
 npm install
@@ -27,7 +27,7 @@ The first `db:dev` or `test` run may download MongoDB, which can take a few minu
 | `npm run dev` | Start the site for development |
 | `npm run build` | Production build |
 | `npm run db:dev` | Start a local MongoDB on port 27027 |
-| `npm run ingest` | Collect real data now (`-- --only huggingface-models` for one source) |
+| `npm run ingest` | Collect real data now (`-- --only huggingface-models` for one source, `-- --only summaries` for just the AI step) |
 | `npm run seed` | Add or refresh the sample items |
 | `npm run seed:clear` | Remove the sample items |
 | `npm test` | Unit and database tests |
@@ -53,6 +53,21 @@ Repos that Daily Papers lists as a paper's code are fetched and linked too.
 
 Tags come from a fixed list. Simple rules in `lib/topics.ts` pick them until the AI step does.
 
+### AI summaries
+
+After scoring, ingest writes summaries for the highest-scoring items, up to `AI_DAILY_LIMIT` a day.
+It takes the top model, paper and repo in turn, because scores only compare within a type.
+
+- **Input:** the title plus the paper's abstract, the Hugging Face model card or the GitHub README (first 12,000 characters).
+- **Checks:** three sentences, tags from the fixed list, no links, no copied sentences, and no digits that the source
+  doesn't contain. A rejected answer gets one more try. After that, the item stays without a summary for a week.
+- **Cache:** a hash of the input is stored. Unchanged items are never summarised again; items are compared once a week.
+- **Not covered:** items with under 200 characters of source text are skipped rather than guessed at.
+
+These checks can't catch every mistake, for example a wrong claim without a number.
+
+Providers live in `lib/llm`. Each is one small file that turns a prompt and a JSON schema into a reply.
+
 ### Trending score
 
 Every run stores each item's likes, upvotes or stars. The score uses how much that number
@@ -67,7 +82,11 @@ items needs at least two runs, and becomes accurate after a week of regular runs
 | `MONGODB_URI` | yes | MongoDB connection string |
 | `SITE_URL` | no | Public address of the site, used for links |
 | `HF_TOKEN` | no | Raises the Hugging Face rate limit |
-| `GH_SEARCH_TOKEN` | no | Raises the GitHub search limit from 10 to 30 a minute |
+| `GH_SEARCH_TOKEN` | no | Raises the GitHub search limit from 10 to 30 a minute, and README reads from 60 to 5,000 an hour |
+| `LLM_PROVIDER` | no | `gemini` (default), `groq` or `anthropic` |
+| `LLM_MODEL` | no | Replaces the default models; several can be separated by commas |
+| `GEMINI_API_KEY` / `GROQ_API_KEY` / `ANTHROPIC_API_KEY` | for summaries | Key for the chosen provider |
+| `AI_DAILY_LIMIT` | no | Most summaries written per day, default 50 |
 
 ## Layout
 

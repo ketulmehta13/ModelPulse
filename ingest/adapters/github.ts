@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { DAY_MS } from "../../lib/constants";
 import { env } from "../../lib/env";
-import { getJson } from "../http";
+import { getJson } from "../../lib/http";
 import { excerpt, findArxivIds } from "../text";
 import type { Adapter } from "../types";
 

@@ -2,9 +2,10 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { axis } from "@/lib/chart";
 import { connectDb, disconnectDb } from "@/lib/db";
+import { formatTimeIst } from "@/lib/display";
 import { parseFilters, withFilters } from "@/lib/filters";
-import { ensureIndexes, Item, MetricSnapshot } from "@/lib/models";
-import { getHistory, getHome, getItem, getRelated, getTagCounts, listItems } from "@/lib/queries";
+import { ensureIndexes, IngestRun, Item, MetricSnapshot } from "@/lib/models";
+import { getHistory, getHome, getItem, getLastUpdated, getRelated, getTagCounts, listItems } from "@/lib/queries";
 import { topicsFor } from "@/lib/topics";
 import { buildSample } from "@/scripts/build-sample";
 
@@ -59,11 +60,21 @@ describe("listItems", () => {
 
 describe("pages", () => {
   it("builds the home page without repeating items", async () => {
-    const { top, newThisWeek, lastUpdated } = await getHome();
+    const { top, newThisWeek } = await getHome();
     expect(top.map((g) => g.items.length)).toEqual([6, 6, 6]);
     const ids = [...top.flatMap((g) => g.items), ...newThisWeek].map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(lastUpdated).toBeInstanceOf(Date);
+  });
+  it("reports the last collection that worked, in Indian time", async () => {
+    const [good, failed] = [new Date("2026-12-23T08:35:00Z"), new Date("2026-12-23T12:35:00Z")];
+    await IngestRun.create([
+      { source: "arxiv", startedAt: good, finishedAt: good },
+      { source: "arxiv", startedAt: failed, finishedAt: failed, error: "down" },
+      { source: "arxiv", startedAt: failed },
+    ]);
+    expect(await getLastUpdated()).toEqual(good);
+    expect(formatTimeIst(good, failed)).toBe("14:05 IST");
+    expect(formatTimeIst(good, new Date("2026-12-26T12:35:00Z"))).toBe("23 Dec, 14:05 IST");
   });
   it("finds related items: linked first, never itself", async () => {
     const item = (await getItem("model", "sample-northlight-router-8b-instruct"))!;

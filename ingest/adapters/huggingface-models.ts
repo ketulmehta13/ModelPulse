@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getJson, huggingfaceHeaders } from "../http";
+import { getJson, huggingfaceHeaders } from "../../lib/http";
 import { excerpt } from "../text";
 import type { Adapter } from "../types";
 
