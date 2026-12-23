@@ -27,8 +27,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       {/* Extensions such as ColorZilla add attributes to <body> before React loads. */}
       <body suppressHydrationWarning>
         <header className="sticky top-0 z-10 border-b border-border bg-surface backdrop-blur">
-          <div className={`${container} flex flex-wrap items-center sm:gap-6 lg:gap-8`}>
-            <Link href="/" className="flex h-12 items-center gap-2 font-semibold tracking-tight">
+          {/* Equal side columns keep the menu in the exact middle. On phones it gets its own row. */}
+          <div className={`${container} flex flex-wrap items-center md:grid md:grid-cols-[1fr_auto_1fr]`}>
+            <Link href="/" className="flex h-12 items-center gap-2 justify-self-start font-semibold tracking-tight">
               <span className="pulse-dot" aria-hidden="true" />
               ModelPulse
             </Link>
