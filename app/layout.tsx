@@ -15,13 +15,12 @@ export const metadata: Metadata = {
   robots: { index: isLive() },
 };
 
-// Runs before first paint so the page never flashes the wrong theme.
-const themeScript = `(()=>{let t;try{t=localStorage.getItem("theme")}catch{}
-if(t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dark")})()`;
+// Dark is the default. Runs before first paint, so visitors who chose light never see a dark flash.
+const themeScript = `try{if(localStorage.getItem("theme")==="light")document.documentElement.classList.remove("dark")}catch{}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

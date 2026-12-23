@@ -6,7 +6,7 @@ import { huggingfaceModels } from "@/ingest/adapters/huggingface-models";
 import { huggingfacePapers } from "@/ingest/adapters/huggingface-papers";
 import { runPipeline } from "@/ingest/pipeline";
 import type { Adapter } from "@/ingest/types";
-import { DAY_MS } from "@/lib/constants";
+import { DAY_MS, type ItemType } from "@/lib/constants";
 import { connectDb, disconnectDb } from "@/lib/db";
 import { ensureIndexes, IngestRun, Item, MetricSnapshot } from "@/lib/models";
 import { repo } from "./fixtures/github";
@@ -77,6 +77,20 @@ describe("runPipeline", () => {
     expect(await status()).toBe("stale");
     await runPipeline([returning(labelled)], day(16));
     expect(await status()).toBe("active");
+  });
+
+  it("hides blocked models and repos, but not papers or tools that only mention the subject", async () => {
+    const add = (type: ItemType, title: string, tags: string[] = []) => Item.create({
+      type, title, tags, source: "github", sourceId: title, slug: title, url: "https://example.com",
+      publishedAt: day(0), firstSeenAt: day(0), lastSeenAt: day(0),
+    });
+    await Promise.all([
+      add("model", "Llama-UNCENSORED-GGUF"), add("model", "plain-name", ["Abliterated"]), add("repo", "claude-jailbreak"),
+      add("repo", "red-team-kit", ["jailbreak"]), add("paper", "Uncensored models: a study"), add("model", "Router-8B"),
+    ]);
+    expect(await runPipeline([returning()], day(0))).toMatchObject({ blocked: 3 });
+    expect((await Item.find({ status: "active" }).distinct("title")).sort()).toEqual(["Router-8B", "Uncensored models: a study", "red-team-kit"]);
+    expect(await runPipeline([returning()], day(1))).toMatchObject({ blocked: 0 });
   });
 
   it("keeps hidden items hidden", async () => {

@@ -65,6 +65,9 @@ GitHub repos must be under 30 days old with at least 10 stars. Forks and archive
 
 Repos that Daily Papers lists as a paper's code are fetched and linked too.
 
+Models and repos with a blocked word in their name or tags, such as "uncensored", are hidden: they get no page, summary or
+place in the digest. The words are in `ingest/blocklist.ts`. Removing a word doesn't bring back items that are already hidden.
+
 Tags come from a fixed list. Simple rules in `lib/topics.ts` pick them until the AI step does.
 
 ### AI summaries

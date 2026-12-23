@@ -118,6 +118,12 @@ export async function getTagCounts(): Promise<{ tag: AiTag; count: number }[]> {
   return AI_TAGS.flatMap((tag) => (counts.has(tag) ? [{ tag, count: counts.get(tag)! }] : []));
 }
 
+/** How many items of each type are being tracked. */
+export async function getTypeCounts(): Promise<{ type: ItemType; count: number }[]> {
+  await connectDb();
+  return Promise.all(ITEM_TYPES.map(async (type) => ({ type, count: await Item.countDocuments({ type, status: "active" }) })));
+}
+
 export async function getLicenses(): Promise<string[]> {
   await connectDb();
   const rows = await Item.aggregate<{ _id: string }>([
