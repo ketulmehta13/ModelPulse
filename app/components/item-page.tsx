@@ -1,0 +1,140 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import type { ItemType } from "@/lib/constants";
+import { formatDate, formatNumber, formatOwners, TYPE_INFO } from "@/lib/display";
+import { getHistory, getItem, getRelated } from "@/lib/queries";
+import { isIndexable } from "@/lib/visibility";
+import { chip, pageTitle, panel, primaryButton, sectionTitle, textLink } from "../ui";
+import { TagList, TypeBadge } from "./badges";
+import { GrowthChart } from "./growth-chart";
+import { ItemGrid } from "./item-card";
+
+export type SlugParams = { params: Promise<{ slug: string }> };
+
+// The page and its metadata ask for the same item; the database is asked once.
+const loadItem = cache(getItem);
+
+export async function itemMetadata(type: ItemType, params: SlugParams["params"]): Promise<Metadata> {
+  const item = await loadItem(type, (await params).slug);
+  if (!item) return {};
+  return {
+    title: `${item.title} – Summary & Trend`,
+    description: (item.ai?.summary ?? item.description).slice(0, 160),
+    // Never let a page that only repeats its source into search results.
+    robots: { index: false, follow: isIndexable(item) },
+  };
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className={`${panel} px-4 py-3`}>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 text-lg font-semibold">{value}</dd>
+    </div>
+  );
+}
+
+/** The shared page behind /models/[slug], /papers/[slug] and /repos/[slug]. */
+export async function ItemPage({ type, params }: { type: ItemType } & SlugParams) {
+  const item = await loadItem(type, (await params).slug);
+  if (!item) notFound();
+
+  const [history, related] = await Promise.all([getHistory(item), getRelated(item)]);
+  const info = TYPE_INFO[type];
+  const { likes = 0, downloads = 0, stars = 0, upvotes = 0 } = item.metrics ?? {};
+  const signed = (value: number) => `${value > 0 ? "+" : ""}${formatNumber(value)}`;
+  const stats: [string, string][] = [
+    ...(type === "model" ? [["Likes", formatNumber(likes)], ["Downloads (30 days)", formatNumber(downloads)]] as [string, string][] : []),
+    ...(type === "paper" ? [["Upvotes", formatNumber(upvotes)]] as [string, string][] : []),
+    ...(type === "repo" ? [["Stars", formatNumber(stars)]] as [string, string][] : []),
+    [`${info.metric}, last 24 hours`, signed(item.trend?.delta24h ?? 0)],
+    [`${info.metric}, last 7 days`, signed(item.trend?.delta7d ?? 0)],
+  ];
+
+  return (
+    <article className="py-6 sm:py-8">
+      <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
+        <ol className="flex min-w-0 gap-2">
+          <li><Link href="/" className="hover:text-foreground">Home</Link></li>
+          <li aria-hidden="true">/</li>
+          <li><Link href={info.path} className="hover:text-foreground">{info.plural}</Link></li>
+          <li aria-hidden="true">/</li>
+          <li aria-current="page" className="truncate">{item.title}</li>
+        </ol>
+      </nav>
+
+      <header className="mt-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <TypeBadge type={type} />
+          {item.ai && <span className={`${chip} capitalize`}>{item.ai.level}</span>}
+          {item.license && <span className={chip}>License: {item.license}</span>}
+        </div>
+        <h1 className={`${pageTitle} mt-3`}>{item.title}</h1>
+        <p className="mt-2 text-muted-foreground">
+          {item.orgOrAuthors.length > 0 && <>By {formatOwners(item.orgOrAuthors)} · </>}
+          Published <time dateTime={item.publishedAt.toISOString()}>{formatDate(item.publishedAt)}</time>
+        </p>
+        <a href={item.url} target="_blank" rel="noopener" className={`${primaryButton} mt-5`}>
+          {info.open}<span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      </header>
+
+      <section aria-label="Summary" className={`${panel} mt-6 p-5 sm:p-6`}>
+        {item.ai ? (
+          <>
+            <h2 className={sectionTitle}>In plain English</h2>
+            <p className="mt-2 leading-relaxed">{item.ai.summary}</p>
+            <h3 className="mt-4 font-semibold">Why it matters</h3>
+            <p className="mt-1 leading-relaxed">{item.ai.whyItMatters}</p>
+          </>
+        ) : (
+          <>
+            <h2 className={sectionTitle}>About this {info.label.toLowerCase()}</h2>
+            <p className="mt-2 leading-relaxed break-words">{item.description || "The source gives no description."}</p>
+            <p className="mt-3 text-sm text-muted-foreground">
+              This text comes from the source. A plain-English summary has not been written yet.
+            </p>
+          </>
+        )}
+        <TagList tags={[...item.aiTags]} className="mt-4" />
+      </section>
+
+      <section aria-label="Popularity" className="mt-6">
+        <dl className="grid grid-cols-2 gap-3 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
+          {stats.map(([label, value]) => <Stat key={label} label={label} value={value} />)}
+        </dl>
+        <div className={`${panel} mt-3 p-5`}>
+          {history.length > 1 ? (
+            <GrowthChart points={history} type={type} metric={info.metric} />
+          ) : (
+            <p className="text-sm text-muted-foreground">The growth chart appears once there are two days of data.</p>
+          )}
+        </div>
+      </section>
+
+      {item.abstract && (
+        <details className={`${panel} mt-6 p-5`}>
+          <summary className="cursor-pointer font-semibold">Abstract</summary>
+          <p className="mt-3 leading-relaxed break-words">{item.abstract}</p>
+          <a href={item.url} target="_blank" rel="noopener" className={`${textLink} mt-3 inline-block text-sm`}>Read on arXiv</a>
+        </details>
+      )}
+
+      {related.linked.length > 0 && (
+        <section className="mt-10">
+          <h2 className={`${sectionTitle} mb-3`}>Linked {type === "paper" ? "models and code" : "paper, models and code"}</h2>
+          <ItemGrid items={related.linked} />
+        </section>
+      )}
+      {related.similar.length > 0 && (
+        <section className="mt-10">
+          <h2 className={`${sectionTitle} mb-3`}>Similar and trending</h2>
+          <ItemGrid items={related.similar} />
+        </section>
+      )}
+    </article>
+  );
+}
+

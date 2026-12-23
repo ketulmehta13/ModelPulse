@@ -1,0 +1,176 @@
+import { Types, type QueryFilter } from "mongoose";
+import { AI_TAGS, DAY_MS, ITEM_TYPES, type AiTag, type ItemType } from "./constants";
+import { connectDb } from "./db";
+import { windowStart, type Filters } from "./filters";
+import { Item, MetricSnapshot, type ItemData } from "./models";
+import { MAIN_METRIC } from "./scoring";
+
+export const PAGE_SIZE = 24;
+const BY_TREND = { "trend.score": -1, _id: -1 } as const;
+const CARD_FIELDS = "type title slug orgOrAuthors description aiTags metrics trend ai.summary publishedAt";
+
+/** Everything a card needs, in plain values that can be sent to the browser. */
+export interface CardData {
+  id: string;
+  type: ItemType;
+  title: string;
+  slug: string;
+  owners: string[];
+  text: string;
+  tags: AiTag[];
+  metric: number;
+  delta7d: number;
+}
+export interface CardPage {
+  items: CardData[];
+  next?: string;
+}
+
+type StoredItem = ItemData & { _id: Types.ObjectId };
+
+function toCard(item: StoredItem): CardData {
+  return {
+    id: String(item._id),
+    type: item.type,
+    title: item.title,
+    slug: item.slug,
+    owners: item.orgOrAuthors.slice(0, 20),
+    text: item.ai?.summary ?? item.description,
+    tags: [...item.aiTags],
+    metric: item.metrics?.[MAIN_METRIC[item.type]] ?? 0,
+    delta7d: item.trend?.delta7d ?? 0,
+  };
+}
+
+async function findCards(filter: QueryFilter<ItemData>, limit: number): Promise<CardData[]> {
+  await connectDb();
+  const items = await Item.find({ status: "active", ...filter }).sort(BY_TREND).limit(limit).select(CARD_FIELDS).lean();
+  return (items as StoredItem[]).map(toCard);
+}
+
+/** Matches whole words anywhere, and parts of words in titles and owners ("qwen" finds "Qwen4-35B"). */
+async function searchFilter(q: string): Promise<QueryFilter<ItemData>> {
+  const words = q.split(/\s+/).slice(0, 8);
+  const quoted = words.map((word) => `"${word.replace(/["\\]/g, "")}"`).join(" ");
+  const textMatches = await Item.find({ $text: { $search: quoted } }).select("_id").limit(500).lean();
+  const partial = words.map((word) => {
+    const pattern = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    return { $or: [{ title: pattern }, { orgOrAuthors: pattern }] };
+  });
+  return { $or: [{ _id: { $in: textMatches.map((item) => item._id) } }, { $and: partial }] };
+}
+
+const CURSOR = /^(\d{1,3}(?:\.\d{1,2})?)_([a-f\d]{24})$/;
+
+/** One page of items by trending score. The cursor is the last item's score and id. */
+export async function listItems(filters: Filters, cursor?: string, limit = PAGE_SIZE): Promise<CardPage> {
+  await connectDb();
+  const conditions: QueryFilter<ItemData>[] = [{ status: "active" }];
+  if (filters.type) conditions.push({ type: filters.type });
+  if (filters.tag) conditions.push({ aiTags: filters.tag });
+  if (filters.open) conditions.push({ aiTags: "open-weights" });
+  if (filters.license) conditions.push({ license: filters.license });
+  if (filters.window) conditions.push({ publishedAt: { $gte: windowStart(filters.window, new Date()) } });
+  if (filters.q) conditions.push(await searchFilter(filters.q));
+
+  const after = CURSOR.exec(cursor ?? "");
+  if (after) {
+    const score = Number(after[1]);
+    conditions.push({
+      $or: [{ "trend.score": { $lt: score } }, { "trend.score": score, _id: { $lt: new Types.ObjectId(after[2]) } }],
+    });
+  }
+
+  const found = (await Item.find({ $and: conditions }).sort(BY_TREND).limit(limit + 1).select(CARD_FIELDS).lean()) as StoredItem[];
+  const items = found.slice(0, limit);
+  const last = items.at(-1);
+  return {
+    items: items.map(toCard),
+    next: found.length > limit && last ? `${last.trend?.score ?? 0}_${last._id}` : undefined,
+  };
+}
+
+export async function getHome() {
+  const now = new Date();
+  const [top, tags, lastUpdated] = await Promise.all([
+    Promise.all(ITEM_TYPES.map(async (type) => ({ type, items: await findCards({ type }, 6) }))),
+    getTagCounts(),
+    getLastUpdated(),
+  ]);
+  const shown = top.flatMap((group) => group.items.map((item) => new Types.ObjectId(item.id)));
+  const fresh = await Promise.all(
+    ITEM_TYPES.map((type) => findCards({ type, _id: { $nin: shown }, publishedAt: { $gte: windowStart("7d", now) } }, 3)),
+  );
+  // One of each type in turn: model, paper, repo, model...
+  const newThisWeek = [0, 1, 2].flatMap((row) => fresh.flatMap((list) => list[row] ?? []));
+  return { top, newThisWeek, tags, lastUpdated };
+}
+
+export async function getLastUpdated(): Promise<Date | undefined> {
+  await connectDb();
+  const latest = await Item.findOne().sort({ lastSeenAt: -1 }).select("lastSeenAt").lean();
+  return latest?.lastSeenAt;
+}
+
+/** Tags in use, in the fixed order, with how many items each has. */
+export async function getTagCounts(): Promise<{ tag: AiTag; count: number }[]> {
+  await connectDb();
+  const rows = await Item.aggregate<{ _id: AiTag; count: number }>([
+    { $match: { status: "active" } },
+    { $unwind: "$aiTags" },
+    { $group: { _id: "$aiTags", count: { $sum: 1 } } },
+  ]);
+  const counts = new Map(rows.map((row) => [row._id, row.count]));
+  return AI_TAGS.flatMap((tag) => (counts.has(tag) ? [{ tag, count: counts.get(tag)! }] : []));
+}
+
+export async function getLicenses(): Promise<string[]> {
+  await connectDb();
+  const rows = await Item.aggregate<{ _id: string }>([
+    { $match: { status: "active", license: { $type: "string", $ne: "other" } } },
+    { $group: { _id: "$license", count: { $sum: 1 } } },
+    { $sort: { count: -1, _id: 1 } },
+    { $limit: 12 },
+  ]);
+  return rows.map((row) => row._id);
+}
+
+export async function getItem(type: ItemType, slug: string): Promise<StoredItem | null> {
+  await connectDb();
+  return (await Item.findOne({ slug, type, status: { $ne: "hidden" } }).lean()) as StoredItem | null;
+}
+
+/** The linked paper, models and repos, then popular items that share a tag. */
+export async function getRelated(item: StoredItem): Promise<{ linked: CardData[]; similar: CardData[] }> {
+  const links = [item.links?.paperId, ...(item.links?.modelIds ?? []), ...(item.links?.repoIds ?? [])].filter((id) => id != null);
+  await connectDb();
+  const [linked, similar] = await Promise.all([
+    links.length
+      ? Item.find({ _id: { $in: links }, status: { $ne: "hidden" } }).sort(BY_TREND).limit(9).select(CARD_FIELDS).lean()
+      : [],
+    item.aiTags.length ? findCards({ aiTags: { $in: item.aiTags }, _id: { $nin: [item._id, ...links] } }, 6) : [],
+  ]);
+  const cards = (linked as StoredItem[]).map(toCard);
+  return { linked: [...cards.filter((c) => c.type === "paper"), ...cards.filter((c) => c.type !== "paper")], similar };
+}
+
+export interface HistoryPoint {
+  date: string;
+  value: number;
+}
+
+/** The main metric at the end of each of the last 30 days. */
+export async function getHistory(item: Pick<StoredItem, "_id" | "type">, now = new Date()): Promise<HistoryPoint[]> {
+  await connectDb();
+  const rows = await MetricSnapshot.aggregate<{ _id: Date; value: number }>([
+    { $match: { itemId: item._id, at: { $gte: new Date(now.getTime() - 30 * DAY_MS), $lte: now } } },
+    {
+      $group: {
+        _id: { $dateTrunc: { date: "$at", unit: "day" } },
+        value: { $bottom: { sortBy: { at: 1 }, output: `$${MAIN_METRIC[item.type]}` } },
+      },
+    },
+    { $sort: { _id: 1 } },
+  ]);
+  return rows.map((row) => ({ date: row._id.toISOString(), value: row.value }));
+}

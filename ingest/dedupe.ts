@@ -19,6 +19,7 @@ function merge(a: NormalizedItem, b: NormalizedItem): NormalizedItem {
     license: a.license ?? b.license,
     pipelineTag: a.pipelineTag ?? b.pipelineTag,
     metrics,
+    githubRepo: a.githubRepo ?? b.githubRepo,
     arxivIds: union(a.arxivIds, b.arxivIds),
     publishedAt: a.publishedAt < b.publishedAt ? a.publishedAt : b.publishedAt,
   };

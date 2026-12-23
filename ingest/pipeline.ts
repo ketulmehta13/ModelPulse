@@ -50,33 +50,53 @@ async function collectFrom(adapter: Adapter) {
   return { adapter, run, report, items };
 }
 
-/** Fetches older papers that models and repos point to. Links are a bonus, so failing here is only a warning. */
-async function saveCitedPapers(adapters: Adapter[], now: Date): Promise<number> {
-  const adapter = adapters.find((a) => a.collectByIds);
-  const ids = adapter ? await missingPaperIds() : [];
-  if (!adapter?.collectByIds || ids.length === 0) return 0;
+/** Links are a bonus, so a failure here is only a warning. */
+async function fetchLinked(adapter: Adapter | undefined, ids: string[]): Promise<NormalizedItem[]> {
+  if (!adapter?.collectByIds || ids.length === 0) return [];
   try {
-    const { items } = normalizeAll(adapter, await adapter.collectByIds(ids));
-    return (await saveItems(items, now)).inserted;
+    return normalizeAll(adapter, await adapter.collectByIds(ids)).items;
   } catch (error) {
-    console.warn(`Could not fetch cited papers: ${messageOf(error)}`);
-    return 0;
+    console.warn(`${adapter.name}: could not fetch linked items: ${messageOf(error)}`);
+    return [];
   }
+}
+
+/** Fetches the repos that papers name as their code, and notes the paper on each. */
+async function savePaperRepos(adapters: Adapter[], items: NormalizedItem[], now: Date): Promise<number> {
+  const papersByRepo = new Map<string, string[]>();
+  for (const { githubRepo, sourceId } of items) {
+    if (githubRepo) papersByRepo.set(githubRepo.toLowerCase(), [...(papersByRepo.get(githubRepo.toLowerCase()) ?? []), sourceId]);
+  }
+  const repos = await fetchLinked(adapters.find((a) => a.source === "github"), [...papersByRepo.keys()]);
+  const linked = repos.map((repo) => ({
+    ...repo,
+    arxivIds: [...new Set([...repo.arxivIds, ...(papersByRepo.get(repo.sourceId.toLowerCase()) ?? [])])],
+  }));
+  return (await saveItems(linked, now)).inserted;
+}
+
+/** Fetches older papers that models and repos point to. */
+async function saveCitedPapers(adapters: Adapter[], now: Date): Promise<number> {
+  const adapter = adapters.find((a) => a.source === "arxiv" && a.collectByIds);
+  const papers = adapter ? await fetchLinked(adapter, await missingPaperIds()) : [];
+  return (await saveItems(papers, now)).inserted;
 }
 
 /** One failing source never stops the others. Check `error` on each report. */
 export async function runPipeline(adapters: Adapter[], now = new Date()) {
   const results = await Promise.all(adapters.map(collectFrom));
 
-  let totals = { inserted: 0, updated: 0, cited: 0, stale: 0, linked: 0, snapshots: 0, scored: 0 };
+  let totals = { inserted: 0, updated: 0, paperRepos: 0, cited: 0, stale: 0, linked: 0, snapshots: 0, scored: 0 };
   try {
-    const saved = await saveItems(dedupe(results.flatMap((r) => r.items)), now);
-    for (const { report, items } of results) report.saved = items.length;
+    const items = dedupe(results.flatMap((r) => r.items));
+    const saved = await saveItems(items, now);
+    for (const result of results) result.report.saved = result.items.length;
 
     const failed = new Set(results.filter((r) => r.report.error).map((r) => r.adapter.source));
     const healthy = [...new Set(adapters.map((a) => a.source))].filter((source) => !failed.has(source));
     totals = {
       ...saved,
+      paperRepos: await savePaperRepos(adapters, items, now),
       cited: await saveCitedPapers(adapters, now),
       stale: await markStale(healthy, now),
       linked: await linkItems(),

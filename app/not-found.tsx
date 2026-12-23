@@ -8,7 +8,7 @@ export default function NotFound() {
       <p className="mt-3 text-muted-foreground sm:text-lg">This page doesn&apos;t exist, or it has moved.</p>
       <div className="mt-6 flex flex-wrap gap-3">
         <Link href="/" className={primaryButton}>Go to the home page</Link>
-        <Link href="/#model" className={secondaryButton}>Browse models</Link>
+        <Link href="/trending" className={secondaryButton}>Browse trending</Link>
       </div>
     </section>
   );

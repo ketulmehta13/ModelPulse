@@ -64,6 +64,7 @@ itemSchema.index({ slug: 1 }, { unique: true });
 itemSchema.index({ title: "text", description: "text" }, { weights: { title: 5, description: 1 } });
 // _id is the tie-breaker for cursor pagination.
 itemSchema.index({ type: 1, "trend.score": -1, _id: -1 });
+itemSchema.index({ "trend.score": -1, _id: -1 });
 itemSchema.index({ aiTags: 1, "trend.score": -1, _id: -1 });
 itemSchema.index({ publishedAt: -1 });
 

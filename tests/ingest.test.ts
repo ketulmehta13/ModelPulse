@@ -75,7 +75,7 @@ describe("papers", () => {
   });
   it("reads a Daily Papers entry under the same id", () => {
     expect(huggingfacePapers.normalize(dailyPaper)).toMatchObject({
-      source: "arxiv", sourceId: "2612.37754", metrics: { upvotes: 7 }, orgOrAuthors: ["Kyungwon Cho"],
+      source: "arxiv", sourceId: "2612.37754", metrics: { upvotes: 7 }, orgOrAuthors: ["Kyungwon Cho"], githubRepo: "xpchu/UniHDR",
     });
   });
   it("rejects malformed papers", () => {

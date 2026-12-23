@@ -32,6 +32,7 @@ export const dailyPaper = {
     title: "Unified World Modeling & Video",
     summary: "In an egocentric video, x < y.",
     upvotes: 7,
+    githubRepo: "https://github.com/xpchu/UniHDR",
     publishedAt: "2026-12-22T00:00:00.000Z",
     authors: [{ name: "Kyungwon Cho", hidden: false }, { name: "Removed Person", hidden: true }],
   },

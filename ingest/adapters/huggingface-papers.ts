@@ -9,6 +9,8 @@ const API = "https://huggingface.co/api/daily_papers";
 const DAYS = 8; // today and the last 7
 const LIMIT = 100; // busiest days have around 60
 
+const GITHUB_REPO = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
+
 const entrySchema = z.object({
   paper: z.object({
     id: z.string().regex(/^\d{4}\.\d{4,5}$/),
@@ -16,6 +18,7 @@ const entrySchema = z.object({
     summary: z.string().min(1),
     upvotes: z.number().int().nonnegative(),
     publishedAt: z.iso.datetime(),
+    githubRepo: z.string().optional(),
     authors: z.array(z.object({ name: z.string(), hidden: z.boolean().optional() })),
   }),
 });
@@ -49,6 +52,7 @@ export const huggingfacePapers: Adapter = {
       tags: [],
       metrics: { upvotes: paper.upvotes },
       arxivIds: [],
+      githubRepo: GITHUB_REPO.exec(paper.githubRepo ?? "")?.[1],
       publishedAt: new Date(paper.publishedAt),
     };
   },

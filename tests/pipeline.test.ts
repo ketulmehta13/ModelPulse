@@ -173,6 +173,30 @@ describe("cited papers", () => {
   });
 });
 
+describe("paper code", () => {
+  it("fetches the repo a paper names and links both ways", async () => {
+    const collectByIds = vi.fn(async () => [{ ...repo, homepage: null }]);
+    const papers: Adapter = { ...huggingfacePapers, collect: async () => [dailyPaper] };
+    const source: Adapter = { ...github, collect: async () => [], collectByIds };
+    expect(await runPipeline([papers, source], day(0))).toMatchObject({ paperRepos: 1, linked: 2 });
+    expect(collectByIds).toHaveBeenCalledWith(["xpchu/unihdr"]);
+    const [paper, code] = await Promise.all(["2612.37754", "xpchu/UniHDR"].map((sourceId) => Item.findOne({ sourceId }).orFail()));
+    expect(paper!.links?.repoIds.map(String)).toEqual([String(code!._id)]);
+    expect(code!.links?.paperId).toEqual(paper!._id);
+  });
+});
+
+describe("tags", () => {
+  it("fills them from the source until the AI has chosen", async () => {
+    await runPipeline([returning(labelled)], day(0));
+    expect((await Item.findOne().orFail()).aiTags).toEqual(["open-weights", "multimodal", "vision"]);
+    const ai = { summary: "s", whyItMatters: "w", level: "beginner", model: "m", generatedAt: day(0), contentHash: "h" };
+    await Item.updateOne({}, { ai, aiTags: ["llm"] });
+    await runPipeline([returning(labelled)], day(1));
+    expect((await Item.findOne().orFail()).aiTags).toEqual(["llm"]);
+  });
+});
+
 describe("trending", () => {
   const withStars = (name: string, stars: number, created: Date) => ({
     ...repo, name, full_name: `org/${name}`, stargazers_count: stars, homepage: null, created_at: created.toISOString(),

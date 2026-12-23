@@ -1,6 +1,7 @@
 import { DAY_MS, STALE_AFTER_DAYS, type Source } from "../lib/constants";
 import { Item } from "../lib/models";
 import { slugFor, slugWithHash } from "../lib/slug";
+import { topicsFor } from "../lib/topics";
 import { itemKey } from "./dedupe";
 import type { NormalizedItem } from "./types";
 
@@ -9,9 +10,10 @@ const sameItems = (items: NormalizedItem[]) => ({
   sourceId: { $in: items.map((i) => i.sourceId) },
 });
 
+type Stored = { source: Source; sourceId: string; ai?: { generatedAt?: Date } | null };
+
 /** Slugs for items not stored yet. Stored items keep theirs, so URLs never change. */
-async function newSlugs(items: NormalizedItem[]): Promise<Map<string, string>> {
-  const stored = new Set((await Item.find(sameItems(items)).select("source sourceId").lean()).map(itemKey));
+async function newSlugs(items: NormalizedItem[], stored: Map<string, Stored>): Promise<Map<string, string>> {
   const fresh = items.filter((item) => !stored.has(itemKey(item)));
   const taken = new Set<string>(await Item.distinct("slug", { slug: { $in: fresh.map(slugFor) } }));
 
@@ -28,19 +30,24 @@ async function newSlugs(items: NormalizedItem[]): Promise<Map<string, string>> {
 /** Inserts new items and refreshes known ones. Expects deduped items. */
 export async function saveItems(items: NormalizedItem[], now: Date): Promise<{ inserted: number; updated: number }> {
   if (items.length === 0) return { inserted: 0, updated: 0 };
-  const slugs = await newSlugs(items);
+  const known = await Item.find(sameItems(items)).select("source sourceId ai.generatedAt").lean<Stored[]>();
+  const stored = new Map(known.map((item) => [itemKey(item), item]));
+  const slugs = await newSlugs(items, stored);
 
   const result = await Item.bulkWrite(
     items.map((item) => {
       const { source, sourceId, metrics, publishedAt, ...rest } = item;
+      delete rest.githubRepo;
+      // Once the AI has chosen tags, keep them.
+      const aiTags = stored.get(itemKey(item))?.ai ? [] : topicsFor(item);
       // Leave out what this source doesn't know, so it can't erase what another one stored.
-      const known = Object.entries(rest).filter(([, value]) => value !== undefined && value.length > 0);
+      const details = Object.entries({ ...rest, aiTags }).filter(([, value]) => value !== undefined && value.length > 0);
       return {
         updateOne: {
           filter: { source, sourceId },
           update: {
             $set: {
-              ...Object.fromEntries(known),
+              ...Object.fromEntries(details),
               ...Object.fromEntries(Object.entries(metrics).map(([name, value]) => [`metrics.${name}`, value])),
               lastSeenAt: now,
             },

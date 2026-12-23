@@ -1,0 +1,87 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { AI_TAGS, ITEM_TYPES } from "@/lib/constants";
+import { tagLabel, TYPE_INFO } from "@/lib/display";
+import { first, parseFilters, withFilters, type SearchParams } from "@/lib/filters";
+import { getLicenses, listItems } from "@/lib/queries";
+import { ItemList } from "../components/item-list";
+import { field, pageTitle, panel, primaryButton, secondaryButton } from "../ui";
+
+export const metadata: Metadata = {
+  title: "Trending in AI",
+  description: "The fastest-growing AI models, papers and open-source repos. Filter by type, tag, license and date.",
+};
+
+const label = "mb-1 block text-xs text-muted-foreground";
+
+export default async function TrendingPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const params = await searchParams;
+  const filters = parseFilters(params);
+  const cursor = first(params.cursor);
+  const [page, licenses] = await Promise.all([listItems(filters, cursor), getLicenses()]);
+  const filtered = Object.values(filters).some(Boolean);
+  // Keep a license from the URL selectable even if it is too rare for the list.
+  const licenseOptions = [...new Set([...licenses, ...(filters.license ? [filters.license] : [])])];
+  const address = withFilters("/trending", filters, cursor);
+
+  return (
+    <div className="py-8 sm:py-10">
+      <h1 className={pageTitle}>{filters.q ? <>Results for “{filters.q}”</> : "Trending"}</h1>
+      <p className="mt-2 mb-6 text-muted-foreground">Ranked by recent growth, not total size.</p>
+
+      {/* A plain form: filters live in the URL and work without JavaScript. */}
+      <form key={address} action="/trending" className={`${panel} mb-6 grid grid-cols-2 items-end gap-3 p-4 sm:grid-cols-4`}>
+        <div className="col-span-2 sm:col-span-4">
+          <label htmlFor="q" className={label}>Search</label>
+          <input id="q" type="search" name="q" maxLength={80} defaultValue={filters.q} placeholder="Name, topic or author" className={field} />
+        </div>
+        <div>
+          <label htmlFor="type" className={label}>Type</label>
+          <select id="type" name="type" defaultValue={filters.type ?? ""} className={field}>
+            <option value="">All types</option>
+            {ITEM_TYPES.map((type) => <option key={type} value={type}>{TYPE_INFO[type].plural}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="tag" className={label}>Tag</label>
+          <select id="tag" name="tag" defaultValue={filters.tag ?? ""} className={field}>
+            <option value="">All tags</option>
+            {AI_TAGS.map((tag) => <option key={tag} value={tag}>{tagLabel(tag)}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="license" className={label}>License</label>
+          <select id="license" name="license" defaultValue={filters.license ?? ""} className={field}>
+            <option value="">Any license</option>
+            {licenseOptions.map((license) => <option key={license} value={license}>{license}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="window" className={label}>Published</label>
+          <select id="window" name="window" defaultValue={filters.window ?? ""} className={field}>
+            <option value="">Any time</option>
+            <option value="24h">Last 24 hours</option>
+            <option value="7d">Last 7 days</option>
+            <option value="30d">Last 30 days</option>
+          </select>
+        </div>
+        <label className="col-span-2 flex min-h-10 items-center gap-2 text-sm">
+          <input type="checkbox" name="open" value="1" defaultChecked={Boolean(filters.open)} className="size-4 accent-primary" />
+          Open weights only
+        </label>
+        <div className="col-span-2 flex gap-3 sm:justify-end">
+          {filtered && <Link href="/trending" className={secondaryButton}>Clear</Link>}
+          <button className={primaryButton}>Apply filters</button>
+        </div>
+      </form>
+
+      {page.items.length ? (
+        <ItemList key={address} firstPage={page} filters={filters} path="/trending" />
+      ) : (
+        <p className={`${panel} p-6 text-center text-muted-foreground`}>
+          {filtered ? "Nothing matches these filters. Try removing one." : "Nothing here yet. Check back after the next update."}
+        </p>
+      )}
+    </div>
+  );
+}

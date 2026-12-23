@@ -1,0 +1,36 @@
+import Link from "next/link";
+import { formatCompact, formatOwners, itemPath, TYPE_INFO } from "@/lib/display";
+import type { CardData } from "@/lib/queries";
+import { card } from "../ui";
+import { TagList, TypeBadge } from "./badges";
+
+function ItemCard({ item }: { item: CardData }) {
+  return (
+    <li className={`${card} relative flex flex-col p-5`}>
+      <div className="flex items-center justify-between gap-3">
+        <TypeBadge type={item.type} />
+        <span className="text-xs text-muted-foreground">
+          {formatCompact(item.metric)} {TYPE_INFO[item.type].metric.toLowerCase()}
+          {item.delta7d > 0 && <span title="Growth in the last 7 days"> · +{formatCompact(item.delta7d)} this week</span>}
+        </span>
+      </div>
+      <h3 className="mt-3 line-clamp-3 font-semibold break-words">
+        {/* The link covers the whole card; the tags sit above it. */}
+        <Link href={itemPath(item)} prefetch={false} className="after:absolute after:inset-0 after:rounded-card">
+          {item.title}
+        </Link>
+      </h3>
+      {item.owners.length > 0 && <p className="mt-0.5 truncate text-xs text-muted-foreground">{formatOwners(item.owners)}</p>}
+      <p className="mt-2 mb-4 line-clamp-3 text-sm break-words text-muted-foreground">{item.text}</p>
+      <TagList tags={item.tags} className="relative mt-auto w-fit" />
+    </li>
+  );
+}
+
+export function ItemGrid({ items }: { items: CardData[] }) {
+  return (
+    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {items.map((item) => <ItemCard key={item.id} item={item} />)}
+    </ul>
+  );
+}

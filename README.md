@@ -3,7 +3,8 @@
 Tracks what's new and trending in AI: models, research papers and open-source repos,
 with a plain-English summary on every item.
 
-**Status:** step 4 of 9. Models, papers and repos are collected, linked and scored. the real pages and AI summaries come next.
+**Status:** step 5 of 9. Models, papers and repos are collected, linked, scored and shown.
+AI summaries, SEO, automatic runs and the weekly digest come next.
 
 ## Run it locally
 
@@ -13,7 +14,7 @@ Needs Node.js 22.9 or newer. No accounts or keys.
 npm install
 cp .env.example .env
 npm run db:dev     # terminal 1: local MongoDB, keeps its data in .dev-db
-npm run seed       # terminal 2: adds 30 made-up sample items
+npm run seed       # terminal 2: 30 made-up sample items, or `npm run ingest` for real data
 npm run dev        # then open http://localhost:3000
 ```
 
@@ -47,6 +48,10 @@ A paper found on both arXiv and Daily Papers is stored once, under its arXiv id.
 New Hugging Face uploads with no likes are skipped unless they state a task and a license.
 
 GitHub repos must be under 30 days old with at least 10 stars. Forks and archived repos are skipped.
+
+Repos that Daily Papers lists as a paper's code are fetched and linked too.
+
+Tags come from a fixed list. Simple rules in `lib/topics.ts` pick them until the AI step does.
 
 ### Trending score
 

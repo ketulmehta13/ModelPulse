@@ -20,6 +20,8 @@ export interface NormalizedItem {
   /** Only the metrics this source knows about. */
   metrics: Partial<Record<Metric, number>>;
   arxivIds: string[];
+  /** Papers only: "owner/name" of the code, used to link the two. Not stored. */
+  githubRepo?: string;
   publishedAt: Date;
 }
 
@@ -28,7 +30,7 @@ export interface Adapter {
   source: Source;
   /** Calls the API and returns its items untouched. */
   collect(): Promise<unknown[]>;
-  /** arXiv only: fetches specific papers, so models and repos can link to older ones. */
+  /** Fetches specific items, so linked papers and repos exist even when they are not trending. */
   collectByIds?(ids: string[]): Promise<unknown[]>;
   /** Throws if the item is malformed; returns null if it is valid but not worth keeping. */
   normalize(raw: unknown): NormalizedItem | null;
