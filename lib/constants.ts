@@ -24,4 +24,5 @@ export type AiTag = (typeof AI_TAGS)[number];
 
 export const DESCRIPTION_MAX = 300;
 export const SNAPSHOT_TTL_DAYS = 90;
+export const STALE_AFTER_DAYS = 14;
 export const DAY_MS = 86_400_000;

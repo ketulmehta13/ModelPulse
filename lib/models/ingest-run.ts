@@ -8,6 +8,8 @@ const ingestRunSchema = new Schema({
   itemsIn: { type: Number, default: 0 },
   saved: { type: Number, default: 0 },
   rejected: { type: Number, default: 0 },
+  // Valid, but filtered out by the adapter.
+  skipped: { type: Number, default: 0 },
   error: { type: String },
 });
 

@@ -1,33 +1,27 @@
+import Link from "next/link";
 import { connectDb } from "@/lib/db";
-import { DAY_MS, ITEM_TYPES, type ItemType } from "@/lib/constants";
+import { ITEM_TYPES, type ItemType } from "@/lib/constants";
 import { Item } from "@/lib/models";
-import { timeAgo } from "@/lib/time";
-import { card, chip, TYPE_BADGE } from "./ui";
+import { card, chip, primaryButton, secondaryButton, TYPE_BADGE } from "./ui";
 
 // Placeholder that proves the theme and database work. The real home page is step 5.
 export const dynamic = "force-dynamic";
 
 const LABEL: Record<ItemType, string> = { model: "Models", paper: "Papers", repo: "Repos" };
 
-async function loadHome() {
+async function loadTop() {
   try {
     await connectDb();
-    const now = new Date();
-    const [groups, newToday, latest] = await Promise.all([
-      Promise.all(
-        ITEM_TYPES.map(async (type) => ({
-          type,
-          items: await Item.find({ type, status: "active" })
-            .sort({ "trend.score": -1, _id: -1 })
-            .limit(3)
-            .select("title description aiTags")
-            .lean(),
-        })),
-      ),
-      Item.countDocuments({ status: "active", firstSeenAt: { $gte: new Date(now.getTime() - DAY_MS) } }),
-      Item.findOne({ status: "active" }).sort({ lastSeenAt: -1 }).select("lastSeenAt").lean(),
-    ]);
-    return { groups, newToday, updated: latest && timeAgo(latest.lastSeenAt, now) };
+    return await Promise.all(
+      ITEM_TYPES.map(async (type) => ({
+        type,
+        items: await Item.find({ type, status: "active" })
+          .sort({ "trend.score": -1, _id: -1 })
+          .limit(3)
+          .select("title description aiTags")
+          .lean(),
+      })),
+    );
   } catch (error) {
     console.error("Home: database unavailable", error);
     return null;
@@ -35,26 +29,25 @@ async function loadHome() {
 }
 
 export default async function Home() {
-  const data = await loadHome();
+  const groups = await loadTop();
   return (
     <>
-      <section className="py-10 sm:py-14">
-        {data?.updated && (
-          <p className="mb-4 inline-block rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground">
-            Updated {data.updated} · {data.newToday} new today
-          </p>
-        )}
+      <section className="hero-glow py-10 sm:py-14">
         <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">
-          What&apos;s <span className="text-primary">trending in AI</span>
+          What&apos;s trending in AI
         </h1>
         <p className="mt-3 max-w-xl text-muted-foreground sm:text-lg">
           New models, papers and repos, explained in plain English.
         </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href="/#model" className={primaryButton}>Browse models</Link>
+          <Link href="/#paper" className={secondaryButton}>Browse papers</Link>
+        </div>
       </section>
-      {!data && (
+      {!groups && (
         <p role="alert" className={`${card} p-5`}>The database is not reachable. Start it with npm run db:dev.</p>
       )}
-      {data?.groups.map(({ type, items }) => (
+      {groups?.map(({ type, items }) => (
         <section key={type} id={type} className="mb-10 scroll-mt-20">
           <h2 className="text-xl font-semibold tracking-tight">{LABEL[type]}</h2>
           {items.length === 0 && <p className="mt-3 text-muted-foreground">Nothing here yet. Run npm run seed.</p>}

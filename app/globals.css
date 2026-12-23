@@ -2,45 +2,57 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f8f9fb;
-  --canvas-dot: #d3d8e3;
-  --foreground: #0f172a;
+  --background: #fafafa;
+  --canvas-dot: #e4e4e7;
+  --foreground: #18181b;          /* headings + body: neutral, never red */
   --card: #ffffff;
-  --card-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #5b6b82;
-  --border: #e2e8f0;
-  --input: #cbd5e1;
-  --primary: #0f766e;            /* teal accent */
+  --card-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #6b6b74;
+  --border: #e4e4e7;
+  --input: #d4d4d8;
+
+  --primary: #d92d20;             /* buttons, links (4.8:1 on white) */
   --primary-foreground: #ffffff;
-  --accent: #ecfdf9;             /* very light teal wash */
-  --ring: #14b8a6;
-  --surface: #ffffffdb;          /* header with blur */
-  --radius: 10px;
-  --shadow-surface: 0 1px 2px #0f172a0a, 0 1px 3px #0f172a0d;
-  --shadow-float: 0 12px 32px -8px #0f172a29, 0 2px 6px #0f172a0f;
-  --tone-model: #2563eb;         /* blue */
-  --tone-paper: #7c3aed;         /* violet */
-  --tone-repo: #137a39;          /* green */
+  --link: var(--primary);
+  --accent: #fff1f0;              /* chip / soft tint background */
+  --accent-foreground: #b42318;   /* chip text */
+  --glow: #ff3b30;                /* decorative only: hero glow, dots */
+  --ring: #ff3b30;
+
+  --surface: #ffffffd9;
+  --radius: 12px;
+  --shadow-surface: 0 1px 2px #18181b0a, 0 1px 3px #18181b0d;
+  --shadow-float: 0 12px 32px -8px #18181b24, 0 2px 6px #18181b0f;
+
+  --tone-model: #2563eb;
+  --tone-paper: #7c3aed;
+  --tone-repo: #137a39;
 }
 
 .dark {
-  --background: #0a0c10;
-  --canvas-dot: #1b202b;
-  --foreground: #e6e8ee;
-  --card: #12151c;
-  --card-foreground: #e6e8ee;
-  --muted: #1a1e28;
-  --muted-foreground: #8b93a7;
-  --border: #252a37;
-  --input: #323849;
-  --primary: #2dd4bf;
-  --primary-foreground: #0a0c10;
-  --accent: #10231f;
-  --ring: #5eead4;
-  --surface: #12151ccc;
+  --background: #0b0b0c;
+  --canvas-dot: #1c1c1f;
+  --foreground: #ededef;
+  --card: #161618;
+  --card-foreground: #ededef;
+  --muted: #1f1f22;
+  --muted-foreground: #a1a1aa;
+  --border: #2a2a2e;
+  --input: #3a3a3f;
+
+  --primary: #ff453a;
+  --primary-foreground: #0b0b0c;  /* dark text on coral (5.8:1) */
+  --link: #ff6b61;
+  --accent: #2a1514;
+  --accent-foreground: #ff8a80;
+  --glow: #ff453a;
+  --ring: #ff6b61;
+
+  --surface: #161618cc;
   --shadow-surface: 0 1px 2px #0000004d;
   --shadow-float: 0 16px 40px -10px #0009, 0 2px 6px #0000004d;
+
   --tone-model: #60a5fa;
   --tone-paper: #a78bfa;
   --tone-repo: #4ade80;
@@ -58,6 +70,9 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-link: var(--link);
+  --color-glow: var(--glow);
   --color-ring: var(--ring);
   --color-surface: var(--surface);
   --color-tone-model: var(--tone-model);
@@ -76,6 +91,42 @@ body {
   background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
   background-size: 24px 24px;
   color: var(--foreground);
+}
+
+/* Soft coral glow behind the hero only. */
+.hero-glow {
+  background: radial-gradient(60% 50% at 50% 0%,
+    color-mix(in oklab, var(--glow) 10%, transparent), transparent 70%);
+}
+.dark .hero-glow {
+  background: radial-gradient(60% 50% at 50% 0%,
+    color-mix(in oklab, var(--glow) 14%, transparent), transparent 70%);
+}
+
+/* Logo dot: blinks with a ripple. The only looping animation on the site. */
+.pulse-dot {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: var(--glow);
+  animation: dot-blink 1.6s ease-in-out infinite;
+}
+.pulse-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--glow);
+  animation: dot-ripple 1.6s ease-out infinite;
+}
+@keyframes dot-blink {
+  50% { opacity: 0.35; }
+}
+@keyframes dot-ripple {
+  from { transform: scale(1); opacity: 0.6; }
+  to { transform: scale(2.6); opacity: 0; }
 }
 
 :focus-visible {

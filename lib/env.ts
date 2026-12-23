@@ -3,6 +3,8 @@ import { z } from "zod";
 const schema = z.object({
   MONGODB_URI: z.string().regex(/^mongodb(\+srv)?:\/\//, "must start with mongodb:// or mongodb+srv://"),
   SITE_URL: z.url().default("http://localhost:3000").transform((url) => url.replace(/\/+$/, "")),
+  // An empty line in .env counts as not set.
+  HF_TOKEN: z.string().optional().transform((token) => token || undefined),
 });
 
 /** Server-only settings. Read lazily so `next build` works without a database. */

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { slugFor, slugify, slugWithHash } from "@/lib/slug";
-import { timeAgo } from "@/lib/time";
 import { isIndexable, isVisible } from "@/lib/visibility";
 
 describe("slugs", () => {
@@ -35,13 +34,5 @@ describe("visibility", () => {
     expect(isIndexable({ status: "active", ai: { summary: "  " } })).toBe(false);
     expect(isIndexable({ status: "hidden", ai: { summary: "Text" } })).toBe(false);
     expect(isVisible({ status: "hidden" })).toBe(false);
-  });
-});
-
-describe("timeAgo", () => {
-  it("picks the largest whole unit", () => {
-    const now = new Date("2026-01-10T12:00:00Z");
-    const ago = (minutes: number) => timeAgo(new Date(now.getTime() - minutes * 60_000), now);
-    expect([0, 59, 60, 1439, 1440].map(ago)).toEqual(["just now", "59m ago", "1h ago", "23h ago", "1d ago"]);
   });
 });

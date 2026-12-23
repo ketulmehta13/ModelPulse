@@ -7,7 +7,7 @@ export const primaryButton = `${button} border-primary bg-primary text-primary-f
 export const secondaryButton = `${button} border-border bg-card text-card-foreground hover:bg-muted`;
 
 export const card =
-  "rounded-card border border-border bg-card text-card-foreground shadow-surface transition-[box-shadow,border-color] duration-150 hover:border-primary/40 hover:shadow-float";
+  "rounded-card border border-border bg-card text-card-foreground shadow-surface transition-[box-shadow,border-color] duration-150 hover:border-primary/30 hover:shadow-float";
 export const chip = "rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground";
 
 export const TYPE_BADGE: Record<ItemType, { label: string; className: string }> = {
