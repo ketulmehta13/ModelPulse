@@ -46,7 +46,7 @@ against a database that isn't on your machine unless you add `-- --allow-remote`
 
 | Folder | Contents |
 | --- | --- |
-| `app/` | Next.js site and theme (`app/theme.css`) |
+| `app/` | Next.js site and theme (`app/globals.css`) |
 | `lib/` | Database models and shared code |
 | `scripts/` | Sample data and local database |
 | `tests/` | Vitest tests |
