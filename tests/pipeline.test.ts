@@ -1,12 +1,15 @@
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { arxiv, parseFeed } from "@/ingest/adapters/arxiv";
 import { huggingfaceModels } from "@/ingest/adapters/huggingface-models";
+import { huggingfacePapers } from "@/ingest/adapters/huggingface-papers";
 import { runPipeline } from "@/ingest/pipeline";
 import type { Adapter } from "@/ingest/types";
 import { DAY_MS } from "@/lib/constants";
 import { connectDb, disconnectDb } from "@/lib/db";
 import { ensureIndexes, IngestRun, Item } from "@/lib/models";
 import { labelled, unlabelled } from "./fixtures/hf-models";
+import { arxivFeed, dailyPaper } from "./fixtures/papers";
 
 let server: MongoMemoryServer;
 const day = (n: number) => new Date(Date.UTC(2026, 0, 1) + n * DAY_MS);
@@ -94,5 +97,57 @@ describe("runPipeline", () => {
   it("flags a source whose items are all malformed", async () => {
     const { reports } = await runPipeline([returning({}, {})], day(0));
     expect(reports[0]).toMatchObject({ rejected: 2, error: "Every item was rejected" });
+  });
+});
+
+describe("papers and links", () => {
+  const fromArxiv: Adapter = { ...arxiv, collect: async () => parseFeed(arxivFeed) };
+  const daily = (upvotes = 7): Adapter => ({
+    ...huggingfacePapers,
+    collect: async () => [{ paper: { ...dailyPaper.paper, upvotes } }],
+  });
+  const citing = (id: string, ...papers: string[]) => ({ ...labelled, id, tags: papers.map((p) => `arxiv:${p}`) });
+  const get = (sourceId: string) => Item.findOne({ sourceId }).orFail().lean();
+
+  it("stores a paper found in both places once, with details from each", async () => {
+    await runPipeline([fromArxiv, daily()], day(0));
+    expect(await Item.countDocuments({ type: "paper" })).toBe(2);
+    expect(await get("2612.37754")).toMatchObject({ metrics: { upvotes: 7 }, tags: ["cs.CV", "cs.AI"] });
+  });
+
+  it("keeps earlier details when only one place still lists the paper", async () => {
+    await runPipeline([fromArxiv], day(0));
+    const before = await get("2612.37754");
+    await runPipeline([daily(9)], day(1));
+    expect(await get("2612.37754")).toMatchObject({
+      metrics: { upvotes: 9 }, tags: ["cs.CV", "cs.AI"], publishedAt: before.publishedAt, slug: before.slug,
+    });
+    await runPipeline([fromArxiv], day(2));
+    expect((await get("2612.37754")).metrics?.upvotes).toBe(9);
+  });
+
+  it("links a model once its paper arrives, both ways, using the newest paper", async () => {
+    await runPipeline([returning(citing("org/a", "2612.37754", "2001.00001"), citing("org/b", "2612.37754"))], day(0));
+    expect((await get("org/a")).links?.paperId).toBeUndefined();
+
+    expect((await runPipeline([fromArxiv], day(1))).linked).toBe(3);
+    const [paper, a, b] = await Promise.all([get("2612.37754"), get("org/a"), get("org/b")]);
+    expect(a.links?.paperId).toEqual(paper._id);
+    expect(a.links?.modelIds).toEqual([b._id]);
+    expect(paper.links?.modelIds.map(String).sort()).toEqual([a._id, b._id].map(String).sort());
+
+    expect((await runPipeline([fromArxiv], day(2))).linked).toBe(0);
+  });
+
+  it("does not link to an older cited paper when the newest is unknown", async () => {
+    await runPipeline([fromArxiv, returning(citing("org/a", "2612.37754", "2612.99999"))], day(0));
+    expect((await get("org/a")).links?.paperId).toBeUndefined();
+  });
+
+  it("clears links to a hidden paper", async () => {
+    await runPipeline([fromArxiv, returning(citing("org/a", "2612.37754"))], day(0));
+    await Item.updateOne({ sourceId: "2612.37754" }, { status: "hidden" });
+    await runPipeline([fromArxiv], day(1));
+    expect((await get("org/a")).links?.paperId).toBeUndefined();
   });
 });

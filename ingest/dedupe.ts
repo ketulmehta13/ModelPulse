@@ -14,6 +14,7 @@ function merge(a: NormalizedItem, b: NormalizedItem): NormalizedItem {
     ...a,
     orgOrAuthors: a.orgOrAuthors.length ? a.orgOrAuthors : b.orgOrAuthors,
     description: a.description || b.description,
+    abstract: a.abstract ?? b.abstract,
     tags: union(a.tags, b.tags),
     license: a.license ?? b.license,
     pipelineTag: a.pipelineTag ?? b.pipelineTag,

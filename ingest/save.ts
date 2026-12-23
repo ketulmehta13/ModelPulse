@@ -32,21 +32,19 @@ export async function saveItems(items: NormalizedItem[], now: Date): Promise<{ i
 
   const result = await Item.bulkWrite(
     items.map((item) => {
-      const { source, sourceId, metrics, description, license, pipelineTag, ...rest } = item;
+      const { source, sourceId, metrics, publishedAt, ...rest } = item;
+      // Leave out what this source doesn't know, so it can't erase what another one stored.
+      const known = Object.entries(rest).filter(([, value]) => value !== undefined && value.length > 0);
       return {
         updateOne: {
           filter: { source, sourceId },
           update: {
             $set: {
-              ...rest,
-              // Leave out what this source doesn't know, so it can't erase stored values.
-              ...(description && { description }),
-              ...(license && { license }),
-              ...(pipelineTag && { pipelineTag }),
+              ...Object.fromEntries(known),
               ...Object.fromEntries(Object.entries(metrics).map(([name, value]) => [`metrics.${name}`, value])),
               lastSeenAt: now,
             },
-            $setOnInsert: { slug: slugs.get(itemKey(item)), firstSeenAt: now },
+            $setOnInsert: { slug: slugs.get(itemKey(item)), publishedAt, firstSeenAt: now },
           },
           upsert: true,
         },

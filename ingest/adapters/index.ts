@@ -1,5 +1,7 @@
 import type { Adapter } from "../types";
+import { arxiv } from "./arxiv";
 import { huggingfaceModels } from "./huggingface-models";
+import { huggingfacePapers } from "./huggingface-papers";
 
-/** Every enabled source. Add a new adapter here. */
-export const adapters: Adapter[] = [huggingfaceModels];
+/** Every enabled source. Add a new adapter here. arXiv goes first so its details win when papers merge. */
+export const adapters: Adapter[] = [arxiv, huggingfacePapers, huggingfaceModels];

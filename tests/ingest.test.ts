@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
+import { arxiv, parseFeed } from "@/ingest/adapters/arxiv";
 import { huggingfaceModels } from "@/ingest/adapters/huggingface-models";
+import { huggingfacePapers } from "@/ingest/adapters/huggingface-papers";
 import { dedupe } from "@/ingest/dedupe";
 import { HttpError, withRetry } from "@/ingest/http";
 import { excerpt } from "@/ingest/text";
 import { labelled, unlabelled } from "./fixtures/hf-models";
+import { arxivFeed, dailyPaper } from "./fixtures/papers";
 
 const { normalize } = huggingfaceModels;
 
@@ -42,6 +45,40 @@ describe("Hugging Face models", () => {
     ["not an object", null],
   ])("rejects %s", (_, raw) => {
     expect(() => normalize(raw)).toThrow();
+  });
+});
+
+describe("papers", () => {
+  it("reads an arXiv entry: no version, clean text, https link", () => {
+    expect(arxiv.normalize(parseFeed(arxivFeed)[0])).toEqual({
+      type: "paper",
+      source: "arxiv",
+      sourceId: "2612.37754",
+      title: "Unified World Modeling & Video",
+      url: "https://arxiv.org/abs/2612.37754",
+      orgOrAuthors: ["Kyungwon Cho", "Byungjun Kim"],
+      description: "In an egocentric video, x < y.",
+      abstract: "In an egocentric video, x < y.",
+      tags: ["cs.CV", "cs.AI"],
+      metrics: {},
+      arxivIds: [],
+      publishedAt: new Date("2026-12-22T18:59:59Z"),
+    });
+  });
+  it("handles a single author and a numeric title", () => {
+    expect(arxiv.normalize(parseFeed(arxivFeed)[1])).toMatchObject({ title: "1984", orgOrAuthors: ["Solo Author"] });
+  });
+  it("treats an empty feed as an error so it is retried", () => {
+    expect(() => parseFeed("<feed><title>arXiv Query</title></feed>")).toThrow("empty feed");
+  });
+  it("reads a Daily Papers entry under the same id", () => {
+    expect(huggingfacePapers.normalize(dailyPaper)).toMatchObject({
+      source: "arxiv", sourceId: "2612.37754", metrics: { upvotes: 7 }, orgOrAuthors: ["Kyungwon Cho"],
+    });
+  });
+  it("rejects malformed papers", () => {
+    expect(() => arxiv.normalize({ id: "http://arxiv.org/api/errors" })).toThrow();
+    expect(() => huggingfacePapers.normalize({ paper: { ...dailyPaper.paper, upvotes: null } })).toThrow();
   });
 });
 

@@ -1,6 +1,7 @@
 import type { AdapterName } from "../lib/constants";
 import { IngestRun } from "../lib/models";
 import { dedupe } from "./dedupe";
+import { linkItems } from "./link";
 import { markStale, saveItems } from "./save";
 import type { Adapter, NormalizedItem } from "./types";
 
@@ -52,14 +53,14 @@ async function collectFrom(adapter: Adapter) {
 export async function runPipeline(adapters: Adapter[], now = new Date()) {
   const results = await Promise.all(adapters.map(collectFrom));
 
-  let totals = { inserted: 0, updated: 0, stale: 0 };
+  let totals = { inserted: 0, updated: 0, stale: 0, linked: 0 };
   try {
     const saved = await saveItems(dedupe(results.flatMap((r) => r.items)), now);
     for (const { report, items } of results) report.saved = items.length;
 
     const failed = new Set(results.filter((r) => r.report.error).map((r) => r.adapter.source));
     const healthy = [...new Set(adapters.map((a) => a.source))].filter((source) => !failed.has(source));
-    totals = { ...saved, stale: await markStale(healthy, now) };
+    totals = { ...saved, stale: await markStale(healthy, now), linked: await linkItems() };
   } catch (error) {
     for (const { report } of results) report.error ??= `Saving failed: ${messageOf(error)}`;
   }

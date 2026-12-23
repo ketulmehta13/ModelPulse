@@ -1,0 +1,55 @@
+import { z } from "zod";
+import { DAY_MS } from "../../lib/constants";
+import { getJson, huggingfaceHeaders } from "../http";
+import { excerpt, squash } from "../text";
+import type { Adapter } from "../types";
+
+// Docs: https://huggingface.co/docs/hub/api (checked against live responses, December 2026)
+const API = "https://huggingface.co/api/daily_papers";
+const DAYS = 8; // today and the last 7
+const LIMIT = 100; // busiest days have around 60
+
+const entrySchema = z.object({
+  paper: z.object({
+    id: z.string().regex(/^\d{4}\.\d{4,5}$/),
+    title: z.string().min(1),
+    summary: z.string().min(1),
+    upvotes: z.number().int().nonnegative(),
+    publishedAt: z.iso.datetime(),
+    authors: z.array(z.object({ name: z.string(), hidden: z.boolean().optional() })),
+  }),
+});
+
+export const huggingfacePapers: Adapter = {
+  name: "huggingface-papers",
+  source: "arxiv", // same source and id as the arXiv adapter, so the two merge
+
+  async collect() {
+    const dates = Array.from({ length: DAYS }, (_, i) => new Date(Date.now() - i * DAY_MS).toISOString().slice(0, 10));
+    const days = await Promise.all(
+      dates.map(async (date) => z.array(z.unknown()).parse(
+        await getJson(`${API}?date=${date}&limit=${LIMIT}`, huggingfaceHeaders()),
+      )),
+    );
+    return days.flat();
+  },
+
+  normalize(raw) {
+    const { paper } = entrySchema.parse(raw);
+    const abstract = squash(paper.summary);
+    return {
+      type: "paper",
+      source: "arxiv",
+      sourceId: paper.id,
+      title: squash(paper.title),
+      url: `https://arxiv.org/abs/${paper.id}`,
+      orgOrAuthors: paper.authors.filter((author) => !author.hidden).map((author) => squash(author.name)),
+      description: excerpt(abstract),
+      abstract,
+      tags: [],
+      metrics: { upvotes: paper.upvotes },
+      arxivIds: [],
+      publishedAt: new Date(paper.publishedAt),
+    };
+  },
+};

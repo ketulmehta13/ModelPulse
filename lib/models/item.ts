@@ -25,6 +25,8 @@ const itemSchema = new Schema(
     url: { type: String, required: true },
     orgOrAuthors: { type: [String], default: [] },
     description: { type: String, default: "", maxlength: DESCRIPTION_MAX },
+    // Papers only: shown collapsed on the paper page and used for the AI summary.
+    abstract: { type: String },
     tags: { type: [String], default: [] },
     aiTags: { type: [{ type: String, enum: AI_TAGS }], default: [] },
     license: { type: String },

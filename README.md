@@ -3,8 +3,8 @@
 Tracks what's new and trending in AI: models, research papers and open-source repos,
 with a plain-English summary on every item.
 
-**Status:** step 2 of 9. Models are collected from Hugging Face. Papers, repos,
-trending scores, the real pages and AI summaries come next.
+**Status:** step 3 of 9. Models come from Hugging Face, papers from arXiv and
+Hugging Face Daily Papers. Repos, trending scores, the real pages and AI summaries come next.
 
 ## Run it locally
 
@@ -39,9 +39,11 @@ against a database that isn't on your machine unless you add `-- --allow-remote`
 ## How collection works
 
 `npm run ingest` asks each source for its items, checks and converts them to one shape,
-merges duplicates, and saves them. Running it again updates items instead of adding
+merges duplicates, saves them, and links models to their paper. Running it again updates items instead of adding
 copies. Items a source stops returning for 14 days are marked stale. Every run is
 recorded in the `ingestruns` collection.
+
+A paper found on both arXiv and Daily Papers is stored once, under its arXiv id.
 
 New Hugging Face uploads with no likes are skipped unless they state a task and a license.
 

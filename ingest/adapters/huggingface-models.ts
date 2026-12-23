@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { env } from "../../lib/env";
-import { getJson } from "../http";
+import { getJson, huggingfaceHeaders } from "../http";
 import { excerpt } from "../text";
 import type { Adapter } from "../types";
 
@@ -35,11 +34,9 @@ export const huggingfaceModels: Adapter = {
   source: "huggingface",
 
   async collect() {
-    const token = env().HF_TOKEN;
-    const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
     const pages = await Promise.all(
       FEEDS.map(async (sort) => z.array(z.unknown()).parse(
-        await getJson(`${API}?sort=${sort}&limit=${LIMIT}&full=true`, headers),
+        await getJson(`${API}?sort=${sort}&limit=${LIMIT}&full=true`, huggingfaceHeaders()),
       )),
     );
     return pages.flat();

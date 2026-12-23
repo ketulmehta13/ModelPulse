@@ -13,10 +13,10 @@ async function main() {
 
   await connectDb();
   await ensureIndexes();
-  const { reports, inserted, updated, stale } = await runPipeline(chosen);
+  const { reports, inserted, updated, stale, linked } = await runPipeline(chosen);
 
   console.table(reports);
-  console.log(`${inserted} new, ${updated} updated, ${stale} marked stale.`);
+  console.log(`${inserted} new, ${updated} updated, ${stale} marked stale, ${linked} links changed.`);
   // A failed source fails the job, so a scheduled run shows up as red.
   if (reports.some((report) => report.error)) process.exitCode = 1;
 }

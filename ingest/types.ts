@@ -10,7 +10,10 @@ export interface NormalizedItem {
   title: string;
   url: string;
   orgOrAuthors: string[];
+  /** Excerpt, at most 300 characters. */
   description: string;
+  /** Full abstract, papers only. */
+  abstract?: string;
   tags: string[];
   license?: string;
   pipelineTag?: string;

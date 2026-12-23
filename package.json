@@ -19,6 +19,7 @@
     "seed:clear": "tsx --env-file-if-exists=.env scripts/seed.ts --clear"
   },
   "dependencies": {
+    "fast-xml-parser": "^5.12.1",
     "mongoose": "^9.13.6",
     "next": "^16.5.3",
     "react": "^19.3.1",
