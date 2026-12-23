@@ -1,13 +1,15 @@
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { arxiv, parseFeed } from "@/ingest/adapters/arxiv";
+import { github } from "@/ingest/adapters/github";
 import { huggingfaceModels } from "@/ingest/adapters/huggingface-models";
 import { huggingfacePapers } from "@/ingest/adapters/huggingface-papers";
 import { runPipeline } from "@/ingest/pipeline";
 import type { Adapter } from "@/ingest/types";
 import { DAY_MS } from "@/lib/constants";
 import { connectDb, disconnectDb } from "@/lib/db";
-import { ensureIndexes, IngestRun, Item } from "@/lib/models";
+import { ensureIndexes, IngestRun, Item, MetricSnapshot } from "@/lib/models";
+import { repo } from "./fixtures/github";
 import { labelled, unlabelled } from "./fixtures/hf-models";
 import { arxivFeed, dailyPaper } from "./fixtures/papers";
 
@@ -23,7 +25,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
-  await Promise.all([Item.deleteMany({}), IngestRun.deleteMany({})]);
+  await Promise.all([Item.deleteMany({}), IngestRun.deleteMany({}), MetricSnapshot.deleteMany({})]);
 });
 afterAll(async () => {
   await disconnectDb();
@@ -41,7 +43,6 @@ describe("runPipeline", () => {
       slug: "meta-models-muse-glimmer-1-5-30b",
       status: "active",
       metrics: { likes: 1559, downloads: 36579, stars: 0, upvotes: 0 },
-      trend: { score: 0 },
       firstSeenAt: day(0),
     });
   });
@@ -101,7 +102,9 @@ describe("runPipeline", () => {
 });
 
 describe("papers and links", () => {
-  const fromArxiv: Adapter = { ...arxiv, collect: async () => parseFeed(arxivFeed) };
+  const fromArxiv: Adapter = {
+    ...arxiv, collect: async () => parseFeed(arxivFeed), collectByIds: undefined,
+  };
   const daily = (upvotes = 7): Adapter => ({
     ...huggingfacePapers,
     collect: async () => [{ paper: { ...dailyPaper.paper, upvotes } }],
@@ -149,5 +152,61 @@ describe("papers and links", () => {
     await Item.updateOne({ sourceId: "2612.37754" }, { status: "hidden" });
     await runPipeline([fromArxiv], day(1));
     expect((await get("org/a")).links?.paperId).toBeUndefined();
+  });
+});
+
+describe("cited papers", () => {
+  const model = { ...labelled, tags: ["arxiv:2612.37754"] };
+  const lookup = (collectByIds: Adapter["collectByIds"]): Adapter => ({ ...arxiv, collect: async () => [], collectByIds });
+
+  it("fetches a missing paper once and links it", async () => {
+    const fetchIds = vi.fn(async () => parseFeed(arxivFeed).slice(0, 1));
+    expect(await runPipeline([lookup(fetchIds), returning(model)], day(0))).toMatchObject({ cited: 1, linked: 2 });
+    expect(fetchIds).toHaveBeenCalledWith(["2612.37754"]);
+    await runPipeline([lookup(fetchIds), returning(model)], day(1));
+    expect(fetchIds).toHaveBeenCalledTimes(1);
+  });
+  it("carries on if that request fails", async () => {
+    const result = await runPipeline([lookup(async () => { throw new Error("busy"); }), returning(model)], day(0));
+    expect(result).toMatchObject({ inserted: 1, cited: 0 });
+    expect(result.reports.every((r) => !r.error)).toBe(true);
+  });
+});
+
+describe("trending", () => {
+  const withStars = (name: string, stars: number, created: Date) => ({
+    ...repo, name, full_name: `org/${name}`, stargazers_count: stars, homepage: null, created_at: created.toISOString(),
+  });
+  const run = (at: number, ...repos: unknown[]) => runPipeline([{ ...github, collect: async () => repos }], day(at));
+  const trend = async (name: string) => (await Item.findOne({ sourceId: `org/${name}` }).orFail().lean()).trend!;
+
+  it("measures growth from snapshots and ranks growth above size", async () => {
+    const old = day(-100);
+    await run(0, withStars("big", 50_000, old), withStars("rising", 100, old));
+    expect(await trend("rising")).toMatchObject({ delta24h: 0, delta7d: 0 });
+    await run(6, withStars("big", 50_001, old), withStars("rising", 300, old));
+    await run(7, withStars("big", 50_002, old), withStars("rising", 1_000, old));
+
+    expect(await trend("rising")).toEqual({ score: 100, delta24h: 700, delta7d: 900 });
+    expect(await trend("big")).toMatchObject({ delta24h: 1, delta7d: 2 });
+    expect((await trend("big")).score).toBeLessThan(50);
+    expect(await MetricSnapshot.countDocuments()).toBe(6);
+  });
+  it("counts everything as growth for something published inside the window", async () => {
+    await run(0, withStars("fresh", 500, day(-3)));
+    expect(await trend("fresh")).toMatchObject({ delta24h: 0, delta7d: 500 });
+  });
+  it("lets an item cool down when it stops growing", async () => {
+    await run(0, withStars("hot", 900, day(-0.5)), withStars("other", 20, day(-0.5)));
+    await run(8, withStars("hot", 900, day(-0.5)), withStars("other", 400, day(-0.5)));
+    expect(await trend("hot")).toMatchObject({ delta24h: 0 });
+    expect((await trend("hot")).score).toBeLessThan((await trend("other")).score);
+  });
+  it("gives each type its own top score", async () => {
+    await runPipeline([
+      { ...github, collect: async () => [withStars("r", 5_000, day(-1))] },
+      { ...huggingfacePapers, collect: async () => [dailyPaper] },
+    ], day(0));
+    expect((await Item.find().lean()).map((i) => i.trend?.score)).toEqual([100, 100]);
   });
 });

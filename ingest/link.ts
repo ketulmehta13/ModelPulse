@@ -13,6 +13,18 @@ const ids = (list: Types.ObjectId[] | undefined) => (list ?? []).map(String).joi
 const same = (a: Partial<Links> | undefined, b: Links) =>
   String(a?.paperId ?? "") === String(b.paperId ?? "") && ids(a?.modelIds) === ids(b.modelIds) && ids(a?.repoIds) === ids(b.repoIds);
 
+/** Models often cite older methods too. The newest id is the best guess for their own paper. */
+const paperOf = (item: { arxivIds: string[] }) => [...item.arxivIds].sort().at(-1);
+
+/** Papers that stored models and repos point to but we don't have, newest first. */
+export async function missingPaperIds(limit = 100): Promise<string[]> {
+  const citing = await Item.find({ status: "active", "arxivIds.0": { $exists: true } }).select("arxivIds").lean();
+  const wanted = new Set(citing.flatMap((item) => paperOf(item) ?? []).filter((id) => /^\d{4}\.\d{4,5}$/.test(id)));
+  const known = await Item.distinct("sourceId", { source: "arxiv", sourceId: { $in: [...wanted] } });
+  for (const id of known) wanted.delete(id);
+  return [...wanted].sort().reverse().slice(0, limit);
+}
+
 /**
  * Connects models and repos to their paper, and to each other through it.
  * Works from everything stored, so a link also appears when the paper arrives later.
@@ -31,8 +43,6 @@ export async function linkItems(): Promise<number> {
     .select("type arxivIds links metrics.likes metrics.stars")
     .lean();
 
-  // Models often cite older methods too. The newest id is the best guess for their own paper.
-  const paperOf = (item: { arxivIds: string[] }) => [...item.arxivIds].sort().at(-1);
   const wanted = [...new Set(items.flatMap((item) => paperOf(item) ?? []))];
   const papers = await Item.find({ type: "paper", source: "arxiv", status: { $ne: "hidden" }, sourceId: { $in: wanted } })
     .select("sourceId links")

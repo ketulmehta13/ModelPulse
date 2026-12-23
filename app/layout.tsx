@@ -22,7 +22,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body>
+      {/* Extensions such as ColorZilla add attributes to <body> before React loads. */}
+      <body suppressHydrationWarning>
         <header className="sticky top-0 z-10 border-b border-border bg-surface backdrop-blur">
           <div className="mx-auto flex h-14 max-w-5xl items-center gap-4 px-4 sm:gap-8">
             <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">

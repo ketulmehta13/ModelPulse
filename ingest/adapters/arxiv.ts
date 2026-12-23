@@ -1,23 +1,32 @@
 import { XMLParser } from "fast-xml-parser";
 import { z } from "zod";
-import { fetchOnce, withRetry } from "../http";
+import { fetchOnce, sleep, withRetry } from "../http";
 import { excerpt, squash } from "../text";
 import type { Adapter } from "../types";
 
 // Docs: https://info.arxiv.org/help/api/user-manual.html (checked against live responses, December 2026)
 const CATEGORIES = ["cs.AI", "cs.CL", "cs.LG", "cs.CV"];
 const MAX_RESULTS = 200;
-// arXiv asks for at least 3 seconds between requests. One run makes one request,
-// so this only matters for retries, which wait 3s, 6s and 12s.
-const MIN_GAP_MS = 3_000;
+const MIN_GAP_MS = 3_000; // arXiv asks for at least 3 seconds between requests
 
-const API = `https://export.arxiv.org/api/query?${new URLSearchParams({
+const newest = {
   search_query: CATEGORIES.map((category) => `cat:${category}`).join(" OR "),
   sortBy: "submittedDate",
   sortOrder: "descending",
   start: "0",
   max_results: String(MAX_RESULTS),
-})}`;
+};
+
+let nextRequestAt = 0;
+
+/** Every arXiv request goes through here, retries included, so the gap always holds. */
+async function request(params: Record<string, string>): Promise<string> {
+  const wait = nextRequestAt - Date.now();
+  nextRequestAt = Math.max(nextRequestAt, Date.now()) + MIN_GAP_MS;
+  if (wait > 0) await sleep(wait);
+  const response = await fetchOnce(`https://export.arxiv.org/api/query?${new URLSearchParams(params)}`);
+  return response.text();
+}
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -37,8 +46,6 @@ const entrySchema = z.object({
 
 export function parseFeed(xml: string): unknown[] {
   const { feed } = z.object({ feed: z.object({ entry: z.array(z.unknown()).default([]) }) }).parse(parser.parse(xml));
-  // These categories are never empty, so an empty feed is a hiccup on their side.
-  if (feed.entry.length === 0) throw new Error("arXiv returned an empty feed");
   return feed.entry;
 }
 
@@ -46,7 +53,18 @@ export const arxiv: Adapter = {
   name: "arxiv",
   source: "arxiv",
 
-  collect: () => withRetry(async () => parseFeed(await (await fetchOnce(API)).text()), { baseMs: MIN_GAP_MS }),
+  collect: () =>
+    withRetry(async () => {
+      const entries = parseFeed(await request(newest));
+      // These categories are never empty, so an empty feed is a hiccup on their side.
+      if (entries.length === 0) throw new Error("arXiv returned an empty feed");
+      return entries;
+    }, { baseMs: MIN_GAP_MS }),
+
+  collectByIds: (ids) =>
+    withRetry(async () => parseFeed(await request({ id_list: ids.join(","), max_results: String(ids.length) })), {
+      baseMs: MIN_GAP_MS,
+    }),
 
   normalize(raw) {
     const entry = entrySchema.parse(raw);

@@ -1,8 +1,9 @@
 import type { AdapterName } from "../lib/constants";
 import { IngestRun } from "../lib/models";
 import { dedupe } from "./dedupe";
-import { linkItems } from "./link";
+import { linkItems, missingPaperIds } from "./link";
 import { markStale, saveItems } from "./save";
+import { scoreItems, snapshotMetrics } from "./score";
 import type { Adapter, NormalizedItem } from "./types";
 
 export interface SourceReport {
@@ -49,18 +50,39 @@ async function collectFrom(adapter: Adapter) {
   return { adapter, run, report, items };
 }
 
+/** Fetches older papers that models and repos point to. Links are a bonus, so failing here is only a warning. */
+async function saveCitedPapers(adapters: Adapter[], now: Date): Promise<number> {
+  const adapter = adapters.find((a) => a.collectByIds);
+  const ids = adapter ? await missingPaperIds() : [];
+  if (!adapter?.collectByIds || ids.length === 0) return 0;
+  try {
+    const { items } = normalizeAll(adapter, await adapter.collectByIds(ids));
+    return (await saveItems(items, now)).inserted;
+  } catch (error) {
+    console.warn(`Could not fetch cited papers: ${messageOf(error)}`);
+    return 0;
+  }
+}
+
 /** One failing source never stops the others. Check `error` on each report. */
 export async function runPipeline(adapters: Adapter[], now = new Date()) {
   const results = await Promise.all(adapters.map(collectFrom));
 
-  let totals = { inserted: 0, updated: 0, stale: 0, linked: 0 };
+  let totals = { inserted: 0, updated: 0, cited: 0, stale: 0, linked: 0, snapshots: 0, scored: 0 };
   try {
     const saved = await saveItems(dedupe(results.flatMap((r) => r.items)), now);
     for (const { report, items } of results) report.saved = items.length;
 
     const failed = new Set(results.filter((r) => r.report.error).map((r) => r.adapter.source));
     const healthy = [...new Set(adapters.map((a) => a.source))].filter((source) => !failed.has(source));
-    totals = { ...saved, stale: await markStale(healthy, now), linked: await linkItems() };
+    totals = {
+      ...saved,
+      cited: await saveCitedPapers(adapters, now),
+      stale: await markStale(healthy, now),
+      linked: await linkItems(),
+      snapshots: await snapshotMetrics(now),
+      scored: await scoreItems(now),
+    };
   } catch (error) {
     for (const { report } of results) report.error ??= `Saving failed: ${messageOf(error)}`;
   }

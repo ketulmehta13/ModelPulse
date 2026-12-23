@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { arxiv, parseFeed } from "@/ingest/adapters/arxiv";
+import { github } from "@/ingest/adapters/github";
 import { huggingfaceModels } from "@/ingest/adapters/huggingface-models";
 import { huggingfacePapers } from "@/ingest/adapters/huggingface-papers";
 import { dedupe } from "@/ingest/dedupe";
-import { HttpError, withRetry } from "@/ingest/http";
-import { excerpt } from "@/ingest/text";
+import { fetchOnce, HttpError, withRetry } from "@/ingest/http";
+import { excerpt, findArxivIds } from "@/ingest/text";
 import { labelled, unlabelled } from "./fixtures/hf-models";
+import { repo } from "./fixtures/github";
 import { arxivFeed, dailyPaper } from "./fixtures/papers";
 
 const { normalize } = huggingfaceModels;
@@ -68,8 +70,8 @@ describe("papers", () => {
   it("handles a single author and a numeric title", () => {
     expect(arxiv.normalize(parseFeed(arxivFeed)[1])).toMatchObject({ title: "1984", orgOrAuthors: ["Solo Author"] });
   });
-  it("treats an empty feed as an error so it is retried", () => {
-    expect(() => parseFeed("<feed><title>arXiv Query</title></feed>")).toThrow("empty feed");
+  it("reads a feed without entries", () => {
+    expect(parseFeed("<feed><title>arXiv Query</title></feed>")).toEqual([]);
   });
   it("reads a Daily Papers entry under the same id", () => {
     expect(huggingfacePapers.normalize(dailyPaper)).toMatchObject({
@@ -79,6 +81,60 @@ describe("papers", () => {
   it("rejects malformed papers", () => {
     expect(() => arxiv.normalize({ id: "http://arxiv.org/api/errors" })).toThrow();
     expect(() => huggingfacePapers.normalize({ paper: { ...dailyPaper.paper, upvotes: null } })).toThrow();
+  });
+});
+
+describe("GitHub repos", () => {
+  it("turns a search result into the shared shape", () => {
+    expect(github.normalize(repo)).toEqual({
+      type: "repo", source: "github", sourceId: "xpchu/UniHDR", title: "UniHDR",
+      url: "https://github.com/xpchu/UniHDR", orgOrAuthors: ["xpchu"],
+      description: "Unified HDR video generation.", tags: ["diffusion"], license: "apache-2.0",
+      metrics: { stars: 153 }, arxivIds: ["2611.40149"], publishedAt: new Date("2026-12-01T00:00:00Z"),
+    });
+  });
+  it("skips forks, archived repos and barely used ones", () => {
+    for (const change of [{ fork: true }, { archived: true }, { stargazers_count: 9 }]) {
+      expect(github.normalize({ ...repo, ...change })).toBeNull();
+    }
+  });
+  it("copes with missing details", () => {
+    expect(github.normalize({ ...repo, description: null, homepage: null, license: null })).toMatchObject({
+      description: "", license: undefined, arxivIds: [],
+    });
+    expect(github.normalize({ ...repo, license: { spdx_id: "NOASSERTION" } })?.license).toBe("other");
+  });
+  it("rejects malformed and private repos", () => {
+    expect(() => github.normalize({ ...repo, full_name: "no-owner" })).toThrow();
+    expect(() => github.normalize({ ...repo, private: true })).toThrow();
+  });
+});
+
+describe("findArxivIds", () => {
+  it.each([
+    ["https://arxiv.org/abs/2611.40149v2 and arxiv.org/pdf/2611.40149", ["2611.40149"]],
+    ["arXiv: 2401.12345", ["2401.12345"]],
+    ["Code for 2401.12345.", ["2401.12345"]],
+    ["version 2024.12345, build 1.2401.12345, port 8080.1", []],
+  ])("%s", (text, expected) => {
+    expect(findArxivIds(text)).toEqual(expected);
+  });
+});
+
+describe("rate limits", () => {
+  const answer = (status: number, headers: Record<string, string>) =>
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("", { status, headers }));
+  it("waits until GitHub's limit resets", async () => {
+    const reset = Math.ceil(Date.now() / 1000) + 20;
+    answer(403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(reset) });
+    const error: HttpError = await fetchOnce("https://api.github.com/x").catch((e) => e);
+    expect(error.retryAfterMs).toBeGreaterThan(19_000);
+    expect(error.retryAfterMs).toBeLessThan(23_000);
+  });
+  it("does not retry a plain 403", async () => {
+    const task = vi.fn().mockRejectedValue(new HttpError(403, "https://api.github.com/x"));
+    await expect(withRetry(task, { baseMs: 1 })).rejects.toThrow();
+    expect(task).toHaveBeenCalledTimes(1);
   });
 });
 

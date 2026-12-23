@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { Types } from "mongoose";
+import { MAIN_METRIC, rawScore, scaleByType } from "../lib/scoring";
 import { DAY_MS, type ItemType, type Source } from "../lib/constants";
 import { slugFor } from "../lib/slug";
 import { sampleItems, type SampleItem } from "./sample-items";
@@ -47,10 +48,16 @@ export function buildSample(now = new Date()) {
   const linked = (type: ItemType, paperKey: string) =>
     sampleItems.filter((s) => s.type === type && s.paper === paperKey).map((s) => idFor(s.key));
 
-  const items = sampleItems.map((s) => {
+  const trends = scaleByType(sampleItems.map((s) => {
+    const main = (days: number) => metricsAt(s, days)[MAIN_METRIC[s.type]];
+    const delta24h = main(0) - main(1);
+    const delta7d = main(0) - main(7);
+    return { type: s.type, delta24h, delta7d, raw: rawScore({ delta24h, delta7d, publishedAt: daysAgo(s.ageDays), now }) };
+  }));
+
+  const items = sampleItems.map((s, index) => {
+    const { score, delta24h, delta7d } = trends[index]!;
     const sourceId = s.type === "paper" ? arxivId(s.key) : `${s.owner}/${s.name}`;
-    const delta24h = valueAt(s, 0) - valueAt(s, 1);
-    const delta7d = valueAt(s, 0) - valueAt(s, 7);
     const paperKey = s.type === "paper" ? s.key : s.paper;
     return {
       _id: idFor(s.key),
@@ -67,8 +74,7 @@ export function buildSample(now = new Date()) {
       license: s.license,
       pipelineTag: s.pipelineTag,
       metrics: metricsAt(s, 0),
-      // Stand-in for the real scoring that arrives with metric snapshots (step 4).
-      trend: { score: Number((2 * Math.log10(1 + delta24h) + Math.log10(1 + delta7d)).toFixed(3)), delta24h, delta7d },
+      trend: { score, delta24h, delta7d },
       ai: sampleAi(s, now),
       arxivIds: s.paper ? [arxivId(s.paper)] : [],
       links: {
