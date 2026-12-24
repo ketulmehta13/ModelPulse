@@ -2,8 +2,8 @@ name: Ingest
 
 on:
   schedule:
-    # Every 4 hours. Not on the hour, when GitHub is busiest and may skip runs.
-    - cron: "17 */4 * * *"
+    # Every 2 hours. GitHub starts some runs late or skips them, so this is more often than needed. Not on the hour, its busiest time.
+    - cron: "17 */2 * * *"
   workflow_dispatch:
 
 permissions:

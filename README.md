@@ -8,7 +8,7 @@ with a plain-English summary on every item.
 ```mermaid
 flowchart LR
   sources["Hugging Face, arXiv, GitHub"] --> ingest
-  subgraph actions["GitHub Actions, every 4 hours"]
+  subgraph actions["GitHub Actions, every 2 hours"]
     ingest["Collect, merge, link, score"] --> ai["AI summaries"] --> digest["Weekly digest"]
   end
   digest --> db[("MongoDB Atlas")]
@@ -126,7 +126,7 @@ Do these in order: the first build on Vercel needs a database that can be reache
 2. **GitHub secrets.** In the repository: Settings, Secrets and variables, Actions, Secrets. Add `MONGODB_URI`, `GEMINI_API_KEY`,
    `GH_SEARCH_TOKEN`, `REVALIDATE_SECRET` and, if you have one, `HF_TOKEN`. `LLM_PROVIDER`, `LLM_MODEL` and
    `AI_DAILY_LIMIT` are optional and go under Variables.
-3. **First data.** Actions, Ingest, Run workflow. After that it runs by itself every 4 hours.
+3. **First data.** Actions, Ingest, Run workflow. After that it runs by itself every 2 hours, though GitHub may start some runs late or skip them.
 4. **Vercel.** Import the repository. Add `MONGODB_URI` and `REVALIDATE_SECRET` (the same value as in GitHub), then deploy.
    `vercel.json` runs the pages in Mumbai (`bom1`). Change it to the region closest to your database: every query makes that trip.
 5. **Address.** Set `SITE_URL` to the site's public address in both Vercel and the GitHub secrets, then redeploy.
