@@ -1,6 +1,7 @@
 import { Types, type QueryFilter } from "mongoose";
 import { AI_TAGS, DAY_MS, ITEM_TYPES, type AiTag, type ItemType } from "./constants";
 import { connectDb } from "./db";
+import { formatOwners } from "./display";
 import { windowStart, type Filters } from "./filters";
 import { Digest, Item, MetricSnapshot, type ItemData } from "./models";
 import { MAIN_METRIC } from "./scoring";
@@ -55,13 +56,16 @@ async function findCards(filter: QueryFilter<ItemData>, limit: number, sort: typ
   return (items as StoredItem[]).map(toCard);
 }
 
+const searchWords = (q: string) => q.split(/\s+/).slice(0, 8);
+const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** Matches whole words anywhere, and parts of words in titles and owners ("qwen" finds "Qwen4-35B"). */
 async function searchFilter(q: string): Promise<QueryFilter<ItemData>> {
-  const words = q.split(/\s+/).slice(0, 8);
+  const words = searchWords(q);
   const quoted = words.map((word) => `"${word.replace(/["\\]/g, "")}"`).join(" ");
   const textMatches = await Item.find({ $text: { $search: quoted } }).select("_id").limit(500).lean();
   const partial = words.map((word) => {
-    const pattern = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    const pattern = new RegExp(escapeRegex(word), "i");
     return { $or: [{ title: pattern }, { orgOrAuthors: pattern }] };
   });
   return { $or: [{ _id: { $in: textMatches.map((item) => item._id) } }, { $and: partial }] };
@@ -101,6 +105,18 @@ export async function listItems(filters: Filters, cursor?: string, limit = PAGE_
     items: items.map(toCard),
     next: found.length > limit && last ? `${newest ? last.publishedAt.getTime() : (last.trend?.score ?? 0)}_${last._id}` : undefined,
   };
+}
+
+export type Suggestion = Pick<CardData, "id" | "type" | "title" | "slug" | "metric"> & { owner: string };
+
+/** Titles with a word that starts with what was typed, then everything else a search would find. */
+export async function suggestItems(q: string, limit = 8): Promise<Suggestion[]> {
+  const starts = searchWords(q).map((word) => ({ title: new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegex(word)}`, "iu") }));
+  const [named, others] = await Promise.all([findCards({ $and: starts }, limit), listItems({ q }, undefined, limit)]);
+  const unique = new Map([...named, ...others.items].map((card) => [card.id, card]));
+  return [...unique.values()].slice(0, limit).map(({ id, type, title, slug, metric, owners }) => ({
+    id, type, title, slug, metric, owner: formatOwners(owners),
+  }));
 }
 
 export async function getHome() {

@@ -7,6 +7,7 @@ import { first, parseFilters, withFilters, type SearchParams } from "@/lib/filte
 import { breadcrumbs, pageMetadata } from "@/lib/seo";
 import { ItemList } from "../components/item-list";
 import { JsonLd } from "../components/json-ld";
+import { SearchBox } from "../components/search-box";
 import { field, pageTitle, panel, primaryButton, secondaryButton } from "../ui";
 
 type Props = { searchParams: Promise<SearchParams> };
@@ -43,7 +44,7 @@ export default async function TrendingPage({ searchParams }: Props) {
       <form key={`filters ${address}`} action="/trending" className={`${panel} mb-6 grid grid-cols-2 items-end gap-3 p-4 sm:grid-cols-5`}>
         <div className="col-span-2 sm:col-span-5">
           <label htmlFor="q" className={label}>Search</label>
-          <input id="q" type="search" name="q" maxLength={80} defaultValue={filters.q} placeholder="Name, topic or author" className={field} />
+          <SearchBox id="q" defaultValue={filters.q} placeholder="Name, topic or author" />
         </div>
         <div>
           <label htmlFor="type" className={label}>Type</label>

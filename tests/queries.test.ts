@@ -5,7 +5,7 @@ import { connectDb, disconnectDb } from "@/lib/db";
 import { timeAgo } from "@/lib/display";
 import { parseFilters, withFilters } from "@/lib/filters";
 import { ensureIndexes, Item, MetricSnapshot } from "@/lib/models";
-import { getHistory, getHome, getIndexableItems, getItem, getRelated, getTagCounts, listItems } from "@/lib/queries";
+import { getHistory, getHome, getIndexableItems, getItem, getRelated, getTagCounts, listItems, suggestItems } from "@/lib/queries";
 import { isIndexable } from "@/lib/visibility";
 import { topicsFor } from "@/lib/topics";
 import { buildSample } from "@/scripts/build-sample";
@@ -73,6 +73,21 @@ describe("listItems", () => {
   });
   it("ignores a broken cursor", async () => {
     expect((await listItems({}, "nonsense", 3)).items).toHaveLength(3);
+  });
+});
+
+describe("suggestItems", () => {
+  const suggested = async (q: string, limit?: number) => (await suggestItems(q, limit)).map((i) => i.title);
+
+  it("puts titles that start with the text first, without repeats", async () => {
+    const found = await suggested("rout");
+    expect(found.sort()).toEqual(["Router-1B", "Router-8B-Instruct", "Sparse Routing for Long-Context Language Models", "router"]);
+    expect((await suggested("captions"))[0]).toBe("live-captions");
+    expect(await suggested("voxfield")).toHaveLength(3);
+  });
+  it("keeps to the limit and survives odd input", async () => {
+    expect(await suggested("a", 5)).toHaveLength(5);
+    for (const q of ['"', "(.*", "\\", "$where", "zzzz", "]-["]) expect(await suggested(q)).toEqual([]);
   });
 });
 
