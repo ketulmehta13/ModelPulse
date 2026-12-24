@@ -1,4 +1,5 @@
-import { Item } from "../lib/models";
+import type { QueryFilter } from "mongoose";
+import { Item, type ItemData } from "../lib/models";
 
 /** Hides a model or repo when its name or one of its tags contains one of these. Upper and lower case are the same. */
 const BLOCKED = ["uncensored", "abliterat", "nsfw"];
@@ -6,17 +7,57 @@ const BLOCKED = ["uncensored", "abliterat", "nsfw"];
 /** Checked in the name only, because security tools and guides use these as tags. */
 const BLOCKED_IN_NAME = ["jailbreak"];
 
+/**
+ * Well-known projects and the GitHub accounts they really belong to. A repo with exactly
+ * this name under another account is most likely a copy, and copies are used to spread malware.
+ */
+const OFFICIAL: Record<string, string[]> = {
+  autogen: ["microsoft"],
+  autogpt: ["significant-gravitas"],
+  comfyui: ["comfyanonymous", "comfy-org"],
+  crewai: ["crewaiinc"],
+  dify: ["langgenius"],
+  dspy: ["stanfordnlp"],
+  langchain: ["langchain-ai"],
+  langflow: ["langflow-ai"],
+  langfuse: ["langfuse"],
+  langgraph: ["langchain-ai"],
+  litellm: ["berriai"],
+  llama_index: ["run-llama"],
+  llamaindex: ["run-llama"],
+  milvus: ["milvus-io"],
+  ollama: ["ollama"],
+  pgvector: ["pgvector"],
+  qdrant: ["qdrant"],
+  smolagents: ["huggingface"],
+  transformers: ["huggingface"],
+  vllm: ["vllm-project"],
+  weaviate: ["weaviate"],
+};
+
+/** Repos made in bulk with bought stars: every topic slot filled, no recognised license, few stars. */
+const MASS_PRODUCED: QueryFilter<ItemData> = { tags: { $size: 20 }, license: "other", "metrics.stars": { $lt: 100 } };
+
+const COPIES: QueryFilter<ItemData>[] = Object.entries(OFFICIAL).map(([name, owners]) => ({
+  sourceId: { $regex: `^(?!(${owners.join("|")})/)[^/]+/${name}$`, $options: "i" },
+}));
+
 const anyOf = (words: string[]) => new RegExp(words.join("|"), "i");
 
-/** Papers are left alone: research about these subjects is welcome. Returns how many items were newly hidden. */
-export async function hideBlocked(): Promise<number> {
-  const result = await Item.updateMany(
+/** What gets hidden. Papers are left alone: research about these subjects is welcome. */
+export const UNWANTED: QueryFilter<ItemData> = {
+  status: { $ne: "hidden" },
+  $or: [
     {
       type: { $in: ["model", "repo"] },
-      status: { $ne: "hidden" },
       $or: [{ title: anyOf([...BLOCKED, ...BLOCKED_IN_NAME]) }, { tags: anyOf(BLOCKED) }],
     },
-    { $set: { status: "hidden" } },
-  );
+    { type: "repo", $or: [MASS_PRODUCED, ...COPIES] },
+  ],
+};
+
+/** Returns how many items were newly hidden. */
+export async function hideBlocked(): Promise<number> {
+  const result = await Item.updateMany(UNWANTED, { $set: { status: "hidden" } });
   return result.modifiedCount;
 }

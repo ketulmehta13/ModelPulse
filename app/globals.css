@@ -18,8 +18,6 @@
   --primary-sheen: linear-gradient(135deg, #db2a20, #9f1018);
   --primary-foreground: #ffffff;
   --link: var(--primary);
-  --accent: #ffe4df;              /* chip / soft tint background */
-  --accent-foreground: #b42318;   /* chip text */
   --glow: #ff3b30;                /* decorative only: hero glow, dots */
   --ring: #ff3b30;
 
@@ -50,8 +48,6 @@
   --primary-sheen: none;
   --primary-foreground: #0b0b0c;  /* dark text on coral (5.8:1) */
   --link: #ff6b61;
-  --accent: #2a1514;
-  --accent-foreground: #ff8a80;
   --glow: #ff453a;
   --ring: #ff6b61;
 
@@ -75,8 +71,6 @@
   --color-input: var(--input);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
   --color-link: var(--link);
   --color-glow: var(--glow);
   --color-ring: var(--ring);

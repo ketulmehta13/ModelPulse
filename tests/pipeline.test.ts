@@ -93,6 +93,22 @@ describe("runPipeline", () => {
     expect(await runPipeline([returning()], day(1))).toMatchObject({ blocked: 0 });
   });
 
+  it("hides copies of well-known projects and repos made in bulk", async () => {
+    const add = (sourceId: string, extra: object = {}) => Item.create({
+      type: "repo", title: sourceId.split("/")[1], source: "github", sourceId, slug: sourceId.replace("/", "-"),
+      url: "https://example.com", publishedAt: day(0), firstSeenAt: day(0), lastSeenAt: day(0), license: "mit", ...extra,
+    });
+    const topics = Array.from({ length: 20 }, (_, i) => `topic-${i}`);
+    await Promise.all([
+      add("someone/Milvus"), add("milvus-io/milvus"), add("someone/milvus-notes"),
+      add("bulk/anything", { tags: topics, license: "other", metrics: { stars: 66 } }),
+      add("real/popular", { tags: topics, license: "other", metrics: { stars: 900 } }),
+      add("real/licensed", { tags: topics, metrics: { stars: 66 } }),
+    ]);
+    expect(await runPipeline([returning()], day(0))).toMatchObject({ blocked: 2 });
+    expect((await Item.find({ status: "hidden" }).distinct("sourceId")).sort()).toEqual(["bulk/anything", "someone/Milvus"]);
+  });
+
   it("keeps hidden items hidden", async () => {
     await runPipeline([returning(labelled)], day(0));
     await Item.updateOne({}, { status: "hidden" });
