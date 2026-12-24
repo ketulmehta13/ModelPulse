@@ -7,6 +7,7 @@ import { formatDate, formatNumber, formatOwners, itemPath, tagLabel, TYPE_INFO }
 import { LEVEL_EXPLAINED, METRIC_EXPLAINED, TAG_EXPLAINED, TYPE_EXPLAINED } from "@/lib/explain";
 import { getHistory, getItem, getRelated } from "@/lib/queries";
 import { breadcrumbs, itemDescription, itemJsonLd, itemTitle, pageMetadata } from "@/lib/seo";
+import { siteUrl } from "@/lib/site";
 import { isIndexable } from "@/lib/visibility";
 import { chip, pageTitle, panel, primaryButton, sectionTitle, textLink } from "../ui";
 import { TagList, TypeBadge } from "./badges";
@@ -15,6 +16,7 @@ import { GuideLink } from "./guide-link";
 import { ItemGrid } from "./item-card";
 import { JsonLd } from "./json-ld";
 import { SaveButton } from "./save-button";
+import { ShareLink } from "./share-link";
 import { AgeNote } from "./time-ago";
 
 export type SlugParams = { params: Promise<{ slug: string }> };
@@ -93,11 +95,12 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
           {item.orgOrAuthors.length > 0 && <>By {formatOwners(item.orgOrAuthors)} · </>}
           Published <time dateTime={item.publishedAt.toISOString()}>{formatDate(item.publishedAt)}</time><AgeNote date={item.publishedAt.toISOString()} />
         </p>
-        <div className="mt-5 flex flex-wrap gap-3">
+        <div className="mt-5 flex flex-wrap items-start gap-3">
           <a href={item.url} target="_blank" rel="noopener" className={primaryButton}>
             {info.open}<span className="sr-only"> (opens in a new tab)</span>
           </a>
           <SaveButton id={String(item._id)} title={item.title} wide />
+          <ShareLink link={siteUrl(itemPath(item))} label="Share" share={{ title: item.title }} />
         </div>
       </header>
 

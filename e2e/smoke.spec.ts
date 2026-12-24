@@ -130,3 +130,35 @@ test("items can be saved, found again and moved to another browser", async ({ pa
   await expect(other.locator("main h3")).toHaveText([second]);
   await other.context().close();
 });
+
+test("an item can be shared from its page", async ({ page }) => {
+  // A stand-in for the phone's share menu, which tests cannot open.
+  await page.addInitScript(() => {
+    const calls: ShareData[] = [];
+    Object.assign(window, { calls });
+    Object.defineProperty(navigator, "share", { configurable: true, value: async (data: ShareData) => {
+      calls.push(data);
+      if (calls.length === 2) throw new DOMException("Closed", "AbortError");
+      if (calls.length === 3) throw new DOMException("Refused", "NotAllowedError");
+    } });
+  });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  await page.locator("main h3 a").first().click();
+  await expect(page).toHaveURL(/\/models\/.+/);
+  const title = await page.getByRole("heading", { level: 1 }).textContent();
+  const path = new URL(page.url()).pathname;
+  const calls = () => page.evaluate(() => (window as unknown as { calls: ShareData[] }).calls);
+
+  const share = page.getByRole("button", { name: "Share" });
+  await share.click();
+  await expect.poll(calls).toEqual([{ title, url: expect.stringMatching(new RegExp(`${path}$`)) }]);
+  // Closing the menu changes nothing; a menu that fails is replaced by copying.
+  await share.click();
+  await expect.poll(async () => (await calls()).length).toBe(2);
+  await expect(share).toBeVisible();
+  await share.click();
+  await expect(page.getByRole("button", { name: "Link copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(path);
+  expect(await fitsTheScreen(page)).toBe(true);
+});

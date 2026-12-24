@@ -6,8 +6,9 @@ import type { CardData } from "@/lib/queries";
 import { parseIds, SAVED_BATCH, savedLink } from "@/lib/saved";
 import { loadSavedItems } from "../components/actions";
 import { ItemGrid } from "../components/item-card";
+import { ShareLink } from "../components/share-link";
 import { addSaved, removeSaved, useSaved } from "../components/use-saved";
-import { field, panel, primaryButton, secondaryButton } from "../ui";
+import { panel, primaryButton, secondaryButton } from "../ui";
 
 const onHashChange = (listener: () => void) => {
   window.addEventListener("hashchange", listener);
@@ -55,7 +56,7 @@ function OwnList({ saved }: { saved: string[] }) {
       <p className="mt-2 max-w-2xl text-muted-foreground">
         {items(saved.length)}, kept in this browser only. Copy your list link to open them on another device or to keep a backup.
       </p>
-      {saved.length > 0 && <CopyLink ids={saved} />}
+      {saved.length > 0 && <div className="mt-4"><ShareLink link={savedLink(location.origin, saved)} label="Copy my list link" /></div>}
       {gone.length > 0 && (
         <p className="mt-4 text-sm text-muted-foreground">
           {items(gone.length)} no longer on ModelPulse.{" "}
@@ -83,34 +84,6 @@ function SharedList({ shared, saved }: { shared: string[]; saved: string[] }) {
       </div>
       <Cards cards={cards} loading={loading} failed={failed} retry={retry} />
     </>
-  );
-}
-
-function CopyLink({ ids }: { ids: string[] }) {
-  const [result, setResult] = useState<{ link: string; copied: boolean }>();
-  const link = savedLink(location.origin, ids);
-  // Goes back to its first state when the list changes, because the old link is then out of date.
-  const current = result?.link === link ? result : undefined;
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link);
-      setResult({ link, copied: true });
-    } catch {
-      setResult({ link, copied: false });
-    }
-  }
-
-  return (
-    <div className="mt-4" aria-live="polite">
-      <button type="button" onClick={copy} className={secondaryButton}>{current?.copied ? "Link copied" : "Copy my list link"}</button>
-      {current && !current.copied && (
-        <label className="mt-3 block max-w-2xl text-sm">
-          Your browser blocked copying. Copy the link from here:
-          <input readOnly value={link} onFocus={(event) => event.target.select()} className={`${field} mt-1`} />
-        </label>
-      )}
-    </div>
   );
 }
 
