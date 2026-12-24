@@ -37,7 +37,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <div className="ml-auto"><ThemeToggle /></div>
           </div>
         </header>
-        <main className={`${container} pb-16`}>{children}</main>
+        {/* Full-width bands are as wide as the window, which includes the scrollbar, so the extra is cut off. */}
+        <div className="overflow-x-clip">
+          <main className={`${container} pb-16`}>{children}</main>
+        </div>
         <Footer />
       </body>
     </html>

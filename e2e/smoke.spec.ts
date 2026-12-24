@@ -23,3 +23,35 @@ test("home leads to an item page", async ({ page }) => {
   expect(await fitsTheScreen(page)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("filters open below their field and narrow the list", async ({ page }) => {
+  await page.goto("/trending");
+  const type = page.getByLabel("Type");
+  await type.selectOption("model");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page).toHaveURL(/type=model/);
+  await expect(type).toHaveValue("model");
+
+  // The list is drawn by the page, so its options have a place on screen.
+  await page.getByLabel("Tag", { exact: true }).click();
+  const field = (await page.getByLabel("Tag", { exact: true }).boundingBox())!;
+  const option = (await page.locator("#tag option").first().boundingBox())!;
+  expect(option.y).toBeGreaterThanOrEqual(field.y + field.height);
+
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Clear" }).click();
+  await expect(page).toHaveURL(/\/trending$/);
+  await expect(type).toHaveCount(1);
+  await expect(type).toHaveValue("");
+});
+
+test("newcomers find the guide, and the footer has ways to reach out", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Start with the beginner's guide" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("New to AI? Start here.");
+  expect(await fitsTheScreen(page)).toBe(true);
+  const footer = page.getByRole("contentinfo");
+  await expect(footer.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", /^https:\/\/github\.com\//);
+  await expect(footer.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("href", /linkedin\.com/);
+  await expect(footer.getByRole("link", { name: "Email" })).toHaveAttribute("href", /^https:\/\/mail\.google\.com\/.*to=/);
+});

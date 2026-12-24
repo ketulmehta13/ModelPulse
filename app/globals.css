@@ -2,30 +2,33 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #fafafa;
-  --canvas-dot: #cdcdd4;
-  --foreground: #18181b;          /* headings + body: neutral, never red */
+  --background: #fff8f6;
+  --canvas-dot: #ecc9c3;
+  --wash: linear-gradient(to bottom, #ffc9c0, #ffe3dd 260px, transparent 760px);
+  --footer: #fde4df;
+  --foreground: #1c1414;          /* headings + body: neutral, never red */
   --card: #ffffff;
-  --card-foreground: #18181b;
-  --muted: #f4f4f5;
-  --muted-foreground: #6b6b74;
-  --border: #e4e4e7;
-  --input: #d4d4d8;
+  --card-foreground: #1c1414;
+  --muted: #fcebe8;
+  --muted-foreground: #65514e;
+  --border: #f0d6d1;
+  --input: #dfbab3;
 
-  --primary: #d92d20;             /* buttons, links (4.8:1 on white) */
+  --primary: #bd1c17;             /* buttons, links */
+  --primary-sheen: linear-gradient(135deg, #db2a20, #9f1018);
   --primary-foreground: #ffffff;
   --link: var(--primary);
-  --accent: #fff1f0;              /* chip / soft tint background */
+  --accent: #ffe4df;              /* chip / soft tint background */
   --accent-foreground: #b42318;   /* chip text */
   --glow: #ff3b30;                /* decorative only: hero glow, dots */
   --ring: #ff3b30;
 
-  --surface: #ffffffd9;
+  --surface: #fff3f0d9;
   --radius: 12px;
-  --shadow-surface: 0 1px 2px #18181b0a, 0 1px 3px #18181b0d;
-  --shadow-float: 0 12px 32px -8px #18181b24, 0 2px 6px #18181b0f;
+  --shadow-surface: 0 1px 2px #7a1a120d, 0 4px 14px -6px #7a1a1224;
+  --shadow-float: 0 18px 40px -12px #7a1a1247, 0 2px 6px #7a1a1214;
 
-  --tone-model: #2563eb;
+  --tone-model: #1d4ed8;
   --tone-paper: #7c3aed;
   --tone-repo: #137a39;
 }
@@ -33,6 +36,8 @@
 .dark {
   --background: #0b0b0c;
   --canvas-dot: #303036;
+  --wash: linear-gradient(transparent, transparent);
+  --footer: var(--card);
   --foreground: #ededef;
   --card: #161618;
   --card-foreground: #ededef;
@@ -42,6 +47,7 @@
   --input: #3a3a3f;
 
   --primary: #ff453a;
+  --primary-sheen: none;
   --primary-foreground: #0b0b0c;  /* dark text on coral (5.8:1) */
   --link: #ff6b61;
   --accent: #2a1514;
@@ -88,16 +94,16 @@ html.dark { color-scheme: dark; }
 
 body {
   background-color: var(--background);
-  background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
-  background-size: 24px 24px;
+  background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px), var(--wash);
+  background-size: 24px 24px, 100% 100%;
   color: var(--foreground);
 }
 
 /* Same dots on the footer, fading in from a clean top edge. */
 .footer-canvas {
-  background-color: var(--card);
+  background-color: var(--footer);
   background-image:
-    linear-gradient(to bottom, var(--card) 15%, transparent),
+    linear-gradient(to bottom, var(--footer) 15%, transparent),
     radial-gradient(var(--canvas-dot) 1px, transparent 1px);
   background-size: 100% 100%, 24px 24px;
 }
@@ -107,12 +113,62 @@ body {
   background: radial-gradient(60% 50% at 50% 0%,
     color-mix(in oklab, var(--glow) 10%, transparent), transparent 70%);
 }
+/* White chips stand out on the light gradient. */
+:root:not(.dark) .hero-glow { --muted: var(--card); }
 .dark .hero-glow {
   background: radial-gradient(60% 50% at 50% 0%,
     color-mix(in oklab, var(--glow) 14%, transparent), transparent 70%);
 }
 
-/* Logo dot: blinks with a ripple. The only looping animation on the site. */
+/* Headline words and cards move up into place. */
+@keyframes rise {
+  from { transform: translateY(24px); opacity: 0; }
+}
+.rise { animation: rise 500ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal > li {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+
+/* A light runs along the heart monitor line, which fades out at both ends. */
+.pulse-line { mask-image: linear-gradient(to right, transparent, #000 15% 85%, transparent); }
+.pulse-trace {
+  stroke-dasharray: 14 100;
+  stroke-dashoffset: 14;
+  animation: pulse-trace 5s linear infinite;
+}
+@keyframes pulse-trace {
+  to { stroke-dashoffset: -100; }
+}
+
+/* The moving list. Its second copy fills the gap when the first one leaves. */
+.ticker {
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 6% 94%, transparent);
+}
+.ticker-track {
+  display: flex;
+  width: max-content;
+  animation: ticker 70s linear infinite;
+}
+.ticker[data-paused] .ticker-track,
+.ticker:hover .ticker-track,
+.ticker:focus-within .ticker-track { animation-play-state: paused; }
+@keyframes ticker {
+  to { transform: translateX(-50%); }
+}
+/* Without motion it becomes a row to scroll by hand. */
+@media (prefers-reduced-motion: reduce) {
+  .ticker { overflow-x: auto; }
+  .ticker-copy, .ticker-button { display: none; }
+}
+
+/* Logo dot: blinks with a ripple. */
 .pulse-dot {
   position: relative;
   width: 8px;
@@ -138,6 +194,37 @@ body {
   to { transform: scale(2.6); opacity: 0; }
 }
 
+/*
+ * Dropdown lists always open below their field, scroll when long and follow the theme.
+ * They flip up only when there is almost no room below. Browsers without this keep their own list.
+ */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { cursor: pointer; align-items: center; }
+  select::picker-icon { content: ""; width: 8px; height: 8px; margin: -4px 4px 0 auto; border: solid var(--muted-foreground); border-width: 0 2px 2px 0; rotate: 45deg; flex-shrink: 0; }
+  ::picker(select) {
+    position-area: block-end span-inline-end;
+    position-try-order: normal;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    min-width: anchor-size(width);
+    min-height: 88px;
+    max-height: min(320px, 100% - 8px);
+    margin-block: 4px;
+    padding: 4px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+    color: var(--card-foreground);
+    box-shadow: var(--shadow-float);
+  }
+  option { min-height: 40px; padding: 0 10px; border-radius: 8px; align-items: center; }
+  option:hover, option:focus-visible { background: var(--muted); outline: none; }
+  option:checked { font-weight: 600; }
+  option::checkmark { color: var(--link); }
+}
+
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
@@ -145,6 +232,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
+    animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

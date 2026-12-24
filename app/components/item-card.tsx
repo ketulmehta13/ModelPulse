@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { formatCompact, formatOwners, itemPath, TYPE_INFO } from "@/lib/display";
+import { formatCompact, formatOwners, itemPath, metricWord } from "@/lib/display";
 import type { CardData } from "@/lib/queries";
 import { card } from "../ui";
 import { TagList, TypeBadge } from "./badges";
+import { TimeAgo } from "./time-ago";
 
 function ItemCard({ item }: { item: CardData }) {
   return (
@@ -10,7 +11,7 @@ function ItemCard({ item }: { item: CardData }) {
       <div className="flex items-center justify-between gap-3">
         <TypeBadge type={item.type} />
         <span className="text-xs text-muted-foreground">
-          {formatCompact(item.metric)} {TYPE_INFO[item.type].metric.toLowerCase()}
+          {formatCompact(item.metric)} {metricWord(item.type, item.metric)}
           {item.delta7d > 0 && <span title="Growth in the last 7 days"> · +{formatCompact(item.delta7d)} this week</span>}
         </span>
       </div>
@@ -20,7 +21,10 @@ function ItemCard({ item }: { item: CardData }) {
           {item.title}
         </Link>
       </h3>
-      {item.owners.length > 0 && <p className="mt-0.5 truncate text-xs text-muted-foreground">{formatOwners(item.owners)}</p>}
+      <p className="mt-1 flex gap-1.5 text-xs text-muted-foreground">
+        {item.owners.length > 0 && <><span className="truncate">{formatOwners(item.owners)}</span><span aria-hidden="true">·</span></>}
+        <TimeAgo date={item.publishedAt} />
+      </p>
       <p className="mt-2 mb-4 line-clamp-3 text-sm break-words text-muted-foreground">{item.text}</p>
       <TagList tags={item.tags} className="relative mt-auto w-fit" />
     </li>
@@ -29,7 +33,7 @@ function ItemCard({ item }: { item: CardData }) {
 
 export function ItemGrid({ items }: { items: CardData[] }) {
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="reveal grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((item) => <ItemCard key={item.id} item={item} />)}
     </ul>
   );

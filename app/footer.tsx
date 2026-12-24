@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { AiTag } from "@/lib/constants";
 import { Icon, type IconName } from "./components/icons";
-import { GITHUB, LINKEDIN, REQUEST_FORM } from "./links";
+import { EMAIL, GITHUB, LINKEDIN } from "./links";
 import { container } from "./ui";
 
 type FooterLink = { href: string; label: string };
@@ -28,17 +28,18 @@ const COLUMNS: { heading: string; links: FooterLink[] }[] = [
   {
     heading: "Behind the pulse",
     links: [
+      { href: "/guide", label: "Beginner's guide" },
       { href: "/about", label: "About ModelPulse" },
       { href: "/about#how-it-works", label: "How it works" },
       { href: "/about#data-sources", label: "Data sources" },
-      { href: REQUEST_FORM, label: "Corrections & removal" },
     ],
   },
 ];
 
 const PROFILES: { href: string; label: string; icon: IconName }[] = [
-  { href: `${GITHUB}/ModelPulse`, label: "ModelPulse on GitHub", icon: "github" },
-  { href: LINKEDIN, label: "Ketul Mehta on LinkedIn", icon: "linkedin" },
+  { href: GITHUB, label: "GitHub", icon: "github" },
+  { href: LINKEDIN, label: "LinkedIn", icon: "linkedin" },
+  { href: EMAIL, label: "Email", icon: "mail" },
 ];
 
 const quietLink = "transition-colors duration-150 hover:text-foreground";
@@ -53,19 +54,22 @@ export function Footer() {
               <span className="size-2 rounded-full bg-glow" aria-hidden="true" />
               ModelPulse
             </p>
-            <p className="row-start-2 max-w-xs sm:mt-2">AI never slows down. Stay ahead of it.</p>
-            <ul className="row-span-2 -mr-3 flex sm:mt-1 sm:mr-0 sm:-ml-3">
-              {PROFILES.map(({ href, label, icon }) => (
-                <li key={href}>
-                  <a
-                    href={href} target="_blank" rel="noopener noreferrer" aria-label={label}
-                    className={`flex size-11 items-center justify-center ${quietLink}`}
-                  >
-                    <Icon name={icon} className="size-5" />
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <p className="row-start-2 max-w-xs sm:mt-2">Every breakthrough starts as a spike. Catch it early.</p>
+            <div className="row-span-2 sm:mt-4">
+              <h2 className="font-semibold text-foreground">Reach out to me</h2>
+              <ul className="-ml-3 flex">
+                {PROFILES.map(({ href, label, icon }) => (
+                  <li key={href}>
+                    <a
+                      href={href} target="_blank" rel="noopener noreferrer" aria-label={label}
+                      className={`flex size-11 items-center justify-center ${quietLink}`}
+                    >
+                      <Icon name={icon} className="size-5" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
           <nav aria-label="Footer" className="contents">
             {COLUMNS.map(({ heading, links }) => (

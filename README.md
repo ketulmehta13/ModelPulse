@@ -92,6 +92,12 @@ grew in the last 24 hours (counted double) and 7 days, on a log scale, plus a sm
 for items under 14 days old. Scores run from 0 to 100 within each type. Growth for older
 items needs at least two runs, and becomes accurate after a week of regular runs.
 
+### Newest
+
+`?sort=new` on `/trending`, `/models`, `/papers`, `/repos` and tag pages lists the latest first. Models need at least 3 likes
+to appear there and in the moving "Just landed" strip, because many fresh uploads are tests. The age shown is the time since
+the model, paper or repo was published at its source, not since ModelPulse found it.
+
 ### Weekly digest
 
 Every run saves the week's ten fastest-growing items of each type, out of those with a summary, for `/weekly/2026-52`.

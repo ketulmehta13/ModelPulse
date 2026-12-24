@@ -2,6 +2,7 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { axis } from "@/lib/chart";
 import { connectDb, disconnectDb } from "@/lib/db";
+import { timeAgo } from "@/lib/display";
 import { parseFilters, withFilters } from "@/lib/filters";
 import { ensureIndexes, Item, MetricSnapshot } from "@/lib/models";
 import { getHistory, getHome, getIndexableItems, getItem, getRelated, getTagCounts, listItems } from "@/lib/queries";
@@ -52,6 +53,23 @@ describe("listItems", () => {
     expect(await titles({ q: "offline captions" })).toEqual(["live-captions"]);
     expect(await titles({ q: "voxfield" })).toHaveLength(3);
     for (const q of ['"', "(.*", "\\", "$where", "zzzz"]) expect(await titles({ q })).toEqual([]);
+  });
+  it("pages through everything newest first, also when dates are equal", async () => {
+    await Item.updateMany({ type: "paper" }, { publishedAt: new Date("2026-06-01") });
+    const seen: { id: string; publishedAt: string }[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await listItems({ sort: "new" }, cursor, 7);
+      seen.push(...page.items);
+      cursor = page.next;
+    } while (cursor);
+    expect(new Set(seen.map((i) => i.id)).size).toBe(30);
+    const dates = seen.map((i) => i.publishedAt);
+    expect(dates).toEqual([...dates].sort().reverse());
+
+    await Item.updateOne({ title: "AskFirst-7B" }, { "metrics.likes": 0 });
+    expect(await titles({ sort: "new", type: "model" })).not.toContain("AskFirst-7B");
+    expect(await titles({ type: "model" })).toContain("AskFirst-7B");
   });
   it("ignores a broken cursor", async () => {
     expect((await listItems({}, "nonsense", 3)).items).toHaveLength(3);
@@ -107,6 +125,18 @@ describe("filters in the URL", () => {
     expect(withFilters("/trending", { q: "a b", type: "repo" }, "5_x")).toBe("/trending?q=a+b&type=repo&cursor=5_x");
     expect(withFilters("/models", {})).toBe("/models");
   });
+});
+
+describe("timeAgo", () => {
+  const now = Date.parse("2026-12-24T12:00:00Z");
+  it.each([
+    ["2026-12-24T12:00:30Z", "just now"], // a clock slightly behind
+    ["2026-12-24T11:59:00Z", "1 minute ago"],
+    ["2026-12-24T11:00:00Z", "1 hour ago"],
+    ["2026-12-23T12:00:01Z", "23 hours ago"],
+    ["2026-12-22T11:00:00Z", "2 days ago"],
+    ["2026-11-01T00:00:00Z", "1 Nov 2026"],
+  ])("%s is %s", (date, text) => expect(timeAgo(date, now)).toBe(text));
 });
 
 describe("topicsFor", () => {

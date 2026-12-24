@@ -12,6 +12,8 @@ const filterSchema = z.object({
   license: z.string().regex(/^[\w.+-]{1,60}$/).optional().catch(undefined),
   open: z.literal("1").optional().catch(undefined),
   window: z.enum(["24h", "7d", "30d"]).optional().catch(undefined),
+  // Trending first unless this is set.
+  sort: z.literal("new").optional().catch(undefined),
 });
 export type Filters = z.infer<typeof filterSchema>;
 

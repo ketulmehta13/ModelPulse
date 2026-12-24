@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { arxiv, parseFeed } from "@/ingest/adapters/arxiv";
 import { github } from "@/ingest/adapters/github";
 import { huggingfaceModels } from "@/ingest/adapters/huggingface-models";
@@ -175,5 +175,22 @@ describe("excerpt", () => {
     const text = excerpt("word ".repeat(200));
     expect(text.length).toBeLessThanOrEqual(300);
     expect(text).toMatch(/word…$/);
+  });
+});
+
+describe("Daily Papers", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const refusing = (daysAgo: number) => {
+    const refused = new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+    vi.stubEnv("MONGODB_URI", "mongodb://localhost/x");
+    vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+      url.includes(refused) ? new Response("{}", { status: 400 }) : Response.json([{ day: 1 }])));
+  };
+  it("carries on when today isn't open yet, but reports any other refused day", async () => {
+    refusing(0);
+    expect(await huggingfacePapers.collect()).toHaveLength(7);
+    refusing(3);
+    await expect(huggingfacePapers.collect()).rejects.toThrow("400");
+    vi.unstubAllEnvs();
   });
 });

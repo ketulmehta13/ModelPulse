@@ -8,6 +8,9 @@ import { weekOf } from "./week";
 
 export const PAGE_SIZE = 24;
 const BY_TREND = { "trend.score": -1, _id: -1 } as const;
+const BY_DATE = { publishedAt: -1, _id: -1 } as const;
+/** Kept out of the newest lists: many fresh uploads are tests that nobody has noticed. */
+const NOTICED: QueryFilter<ItemData> = { $or: [{ type: { $ne: "model" } }, { "metrics.likes": { $gte: 3 } }] };
 const CARD_FIELDS = "type title slug orgOrAuthors description aiTags metrics trend ai.summary publishedAt";
 
 /** Everything a card needs, in plain values that can be sent to the browser. */
@@ -21,6 +24,8 @@ export interface CardData {
   tags: AiTag[];
   metric: number;
   delta7d: number;
+  /** ISO date. */
+  publishedAt: string;
 }
 export interface CardPage {
   items: CardData[];
@@ -40,12 +45,13 @@ function toCard(item: StoredItem): CardData {
     tags: [...item.aiTags],
     metric: item.metrics?.[MAIN_METRIC[item.type]] ?? 0,
     delta7d: item.trend?.delta7d ?? 0,
+    publishedAt: item.publishedAt.toISOString(),
   };
 }
 
-async function findCards(filter: QueryFilter<ItemData>, limit: number): Promise<CardData[]> {
+async function findCards(filter: QueryFilter<ItemData>, limit: number, sort: typeof BY_TREND | typeof BY_DATE = BY_TREND): Promise<CardData[]> {
   await connectDb();
-  const items = await Item.find({ status: "active", ...filter }).sort(BY_TREND).limit(limit).select(CARD_FIELDS).lean();
+  const items = await Item.find({ status: "active", ...filter }).sort(sort).limit(limit).select(CARD_FIELDS).lean();
   return (items as StoredItem[]).map(toCard);
 }
 
@@ -61,9 +67,9 @@ async function searchFilter(q: string): Promise<QueryFilter<ItemData>> {
   return { $or: [{ _id: { $in: textMatches.map((item) => item._id) } }, { $and: partial }] };
 }
 
-const CURSOR = /^(\d{1,3}(?:\.\d{1,2})?)_([a-f\d]{24})$/;
+const CURSOR = { trend: /^(\d{1,3}(?:\.\d{1,2})?)_([a-f\d]{24})$/, date: /^(\d{12,13})_([a-f\d]{24})$/ };
 
-/** One page of items by trending score. The cursor is the last item's score and id. */
+/** One page of items, by trending score or newest first. The cursor is the last item's score or time, and its id. */
 export async function listItems(filters: Filters, cursor?: string, limit = PAGE_SIZE): Promise<CardPage> {
   await connectDb();
   const conditions: QueryFilter<ItemData>[] = [{ status: "active" }];
@@ -74,36 +80,44 @@ export async function listItems(filters: Filters, cursor?: string, limit = PAGE_
   if (filters.window) conditions.push({ publishedAt: { $gte: windowStart(filters.window, new Date()) } });
   if (filters.q) conditions.push(await searchFilter(filters.q));
 
-  const after = CURSOR.exec(cursor ?? "");
+  const newest = filters.sort === "new";
+  if (newest) conditions.push(NOTICED);
+  const after = CURSOR[newest ? "date" : "trend"].exec(cursor ?? "");
   if (after) {
+    const _id = { $lt: new Types.ObjectId(after[2]) };
     const score = Number(after[1]);
+    const time = new Date(score);
     conditions.push({
-      $or: [{ "trend.score": { $lt: score } }, { "trend.score": score, _id: { $lt: new Types.ObjectId(after[2]) } }],
+      $or: newest
+        ? [{ publishedAt: { $lt: time } }, { publishedAt: time, _id }]
+        : [{ "trend.score": { $lt: score } }, { "trend.score": score, _id }],
     });
   }
 
-  const found = (await Item.find({ $and: conditions }).sort(BY_TREND).limit(limit + 1).select(CARD_FIELDS).lean()) as StoredItem[];
+  const found = (await Item.find({ $and: conditions }).sort(newest ? BY_DATE : BY_TREND).limit(limit + 1).select(CARD_FIELDS).lean()) as StoredItem[];
   const items = found.slice(0, limit);
   const last = items.at(-1);
   return {
     items: items.map(toCard),
-    next: found.length > limit && last ? `${last.trend?.score ?? 0}_${last._id}` : undefined,
+    next: found.length > limit && last ? `${newest ? last.publishedAt.getTime() : (last.trend?.score ?? 0)}_${last._id}` : undefined,
   };
 }
 
 export async function getHome() {
   const now = new Date();
-  const [top, tags] = await Promise.all([
+  const [top, tags, newest] = await Promise.all([
     Promise.all(ITEM_TYPES.map(async (type) => ({ type, items: await findCards({ type }, 6) }))),
     getTagCounts(),
+    Promise.all(ITEM_TYPES.map((type) => findCards({ type, publishedAt: { $lte: now }, ...NOTICED }, 5, BY_DATE))),
   ]);
+  const justLanded = newest.flat().sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   const shown = top.flatMap((group) => group.items.map((item) => new Types.ObjectId(item.id)));
   const fresh = await Promise.all(
     ITEM_TYPES.map((type) => findCards({ type, _id: { $nin: shown }, publishedAt: { $gte: windowStart("7d", now) } }, 3)),
   );
   // One of each type in turn: model, paper, repo, model...
   const newThisWeek = [0, 1, 2].flatMap((row) => fresh.flatMap((list) => list[row] ?? []));
-  return { top, newThisWeek, tags };
+  return { top, newThisWeek, tags, justLanded };
 }
 
 /** Tags in use, in the fixed order, with how many items each has. */

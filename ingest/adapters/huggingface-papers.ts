@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { DAY_MS } from "../../lib/constants";
-import { getJson, huggingfaceHeaders } from "../../lib/http";
+import { getJson, HttpError, huggingfaceHeaders } from "../../lib/http";
 import { excerpt, squash } from "../text";
 import type { Adapter } from "../types";
 
@@ -30,9 +30,15 @@ export const huggingfacePapers: Adapter = {
   async collect() {
     const dates = Array.from({ length: DAYS }, (_, i) => new Date(Date.now() - i * DAY_MS).toISOString().slice(0, 10));
     const days = await Promise.all(
-      dates.map(async (date) => z.array(z.unknown()).parse(
-        await getJson(`${API}?date=${date}&limit=${LIMIT}`, huggingfaceHeaders()),
-      )),
+      dates.map(async (date, daysAgo) => {
+        try {
+          return z.array(z.unknown()).parse(await getJson(`${API}?date=${date}&limit=${LIMIT}`, huggingfaceHeaders()));
+        } catch (error) {
+          // Shortly after midnight UTC the new day isn't open yet, and asking for it is an error.
+          if (daysAgo === 0 && error instanceof HttpError && error.status === 400) return [];
+          throw error;
+        }
+      }),
     );
     return days.flat();
   },

@@ -36,12 +36,12 @@ export default async function TrendingPage({ searchParams }: Props) {
   return (
     <div className="py-8 sm:py-10">
       <JsonLd data={breadcrumbs(["Trending", "/trending"])} />
-      <h1 className={pageTitle}>{filters.q ? <>Results for “{filters.q}”</> : "Trending"}</h1>
-      <p className="mt-2 mb-6 text-muted-foreground">Ranked by recent growth, not total size.</p>
+      <h1 className={pageTitle}>{filters.q ? <>Results for “{filters.q}”</> : filters.sort ? "Newest" : "Trending"}</h1>
+      <p className="mt-2 mb-6 text-muted-foreground">{filters.sort ? "The latest models, papers and repos, newest first." : "Ranked by recent growth, not total size."}</p>
 
       {/* A plain form: filters live in the URL and work without JavaScript. */}
-      <form key={address} action="/trending" className={`${panel} mb-6 grid grid-cols-2 items-end gap-3 p-4 sm:grid-cols-4`}>
-        <div className="col-span-2 sm:col-span-4">
+      <form key={`filters ${address}`} action="/trending" className={`${panel} mb-6 grid grid-cols-2 items-end gap-3 p-4 sm:grid-cols-5`}>
+        <div className="col-span-2 sm:col-span-5">
           <label htmlFor="q" className={label}>Search</label>
           <input id="q" type="search" name="q" maxLength={80} defaultValue={filters.q} placeholder="Name, topic or author" className={field} />
         </div>
@@ -75,11 +75,18 @@ export default async function TrendingPage({ searchParams }: Props) {
             <option value="30d">Last 30 days</option>
           </select>
         </div>
-        <label className="col-span-2 flex min-h-11 items-center gap-2 text-sm">
+        <div>
+          <label htmlFor="sort" className={label}>Sort by</label>
+          <select id="sort" name="sort" defaultValue={filters.sort ?? ""} className={field}>
+            <option value="">Trending</option>
+            <option value="new">Newest</option>
+          </select>
+        </div>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" name="open" value="1" defaultChecked={Boolean(filters.open)} className="size-4 accent-primary" />
           Open weights only
         </label>
-        <div className="col-span-2 flex gap-3 sm:justify-end">
+        <div className="col-span-2 flex gap-3 sm:col-span-4 sm:justify-end">
           {filtered && <Link href="/trending" className={secondaryButton}>Clear</Link>}
           <button className={primaryButton}>Apply filters</button>
         </div>

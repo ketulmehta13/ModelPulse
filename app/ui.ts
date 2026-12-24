@@ -9,7 +9,7 @@ export const container = "mx-auto max-w-5xl px-4 sm:px-6 xl:max-w-6xl 2xl:max-w-
 
 const button =
   "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-card border px-4 text-sm font-medium transition-colors duration-150 lg:min-h-10";
-export const primaryButton = `${button} border-primary bg-primary text-primary-foreground hover:bg-primary/90`;
+export const primaryButton = `${button} border-primary bg-primary [background-image:var(--primary-sheen)] text-primary-foreground hover:bg-primary/90 hover:[background-image:none]`;
 export const secondaryButton = `${button} border-border bg-card text-card-foreground hover:bg-muted`;
 
 export const panel = "rounded-card border border-border bg-card text-card-foreground shadow-surface";

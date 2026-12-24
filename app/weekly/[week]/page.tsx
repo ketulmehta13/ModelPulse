@@ -40,7 +40,7 @@ function Entry({ entry, rank, type }: { entry: DigestEntry; rank: number; type: 
       <span aria-hidden="true" className="w-6 shrink-0 text-right text-lg font-semibold text-muted-foreground tabular-nums">{rank}</span>
       <div className="min-w-0 flex-1">
         <h3 className="font-semibold break-words">
-          <Link href={itemPath(entry)} prefetch={false} className="transition-colors duration-150 hover:text-link">{entry.title}</Link>
+          <Link href={itemPath(entry)} prefetch={false} className="-my-2.5 inline-block py-2.5 transition-colors duration-150 hover:text-link">{entry.title}</Link>
         </h3>
         <p className="mt-0.5 text-xs text-muted-foreground">
           {entry.owners.length > 0 && <>{formatOwners(entry.owners)} · </>}

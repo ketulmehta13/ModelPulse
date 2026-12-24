@@ -3,15 +3,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import type { ItemType } from "@/lib/constants";
-import { formatDate, formatNumber, formatOwners, itemPath, TYPE_INFO } from "@/lib/display";
+import { formatDate, formatNumber, formatOwners, itemPath, tagLabel, TYPE_INFO } from "@/lib/display";
+import { LEVEL_EXPLAINED, METRIC_EXPLAINED, TAG_EXPLAINED, TYPE_EXPLAINED } from "@/lib/explain";
 import { getHistory, getItem, getRelated } from "@/lib/queries";
 import { breadcrumbs, itemDescription, itemJsonLd, itemTitle, pageMetadata } from "@/lib/seo";
 import { isIndexable } from "@/lib/visibility";
 import { chip, pageTitle, panel, primaryButton, sectionTitle, textLink } from "../ui";
 import { TagList, TypeBadge } from "./badges";
 import { GrowthChart } from "./growth-chart";
+import { GuideLink } from "./guide-link";
 import { ItemGrid } from "./item-card";
 import { JsonLd } from "./json-ld";
+import { AgeNote } from "./time-ago";
 
 export type SlugParams = { params: Promise<{ slug: string }> };
 
@@ -57,6 +60,13 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
     [`${info.metric}, last 7 days`, signed(item.trend?.delta7d ?? 0)],
   ];
 
+  const basics: [string, string][] = [
+    [`What is a ${info.label.toLowerCase()}?`, `${TYPE_EXPLAINED[type].what} ${TYPE_EXPLAINED[type].use}`],
+    [`What do ${info.metric.toLowerCase()} tell you?`, METRIC_EXPLAINED[type]],
+    ...(item.ai ? [[`Reading level: ${item.ai.level}`, LEVEL_EXPLAINED[item.ai.level]] as [string, string]] : []),
+    ...item.aiTags.map((tag): [string, string] => [tagLabel(tag), TAG_EXPLAINED[tag]]),
+  ];
+
   return (
     <article className="py-6 sm:py-8">
       <JsonLd data={itemJsonLd(item)} />
@@ -80,7 +90,7 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
         <h1 className={`${pageTitle} mt-3`}>{item.title}</h1>
         <p className="mt-2 text-muted-foreground">
           {item.orgOrAuthors.length > 0 && <>By {formatOwners(item.orgOrAuthors)} · </>}
-          Published <time dateTime={item.publishedAt.toISOString()}>{formatDate(item.publishedAt)}</time>
+          Published <time dateTime={item.publishedAt.toISOString()}>{formatDate(item.publishedAt)}</time><AgeNote date={item.publishedAt.toISOString()} />
         </p>
         <a href={item.url} target="_blank" rel="noopener" className={`${primaryButton} mt-5`}>
           {info.open}<span className="sr-only"> (opens in a new tab)</span>
@@ -119,6 +129,19 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
           )}
         </div>
       </section>
+
+      <details className={`${panel} mt-6 p-5`}>
+        <summary className="-my-3 cursor-pointer py-3 font-semibold">New to this? The basics, explained</summary>
+        <dl className="mt-3 max-w-3xl space-y-4 text-sm leading-relaxed">
+          {basics.map(([name, text]) => (
+            <div key={name}>
+              <dt className="font-semibold">{name}</dt>
+              <dd className="mt-0.5 text-muted-foreground">{text}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-4 text-sm"><GuideLink /></p>
+      </details>
 
       {item.abstract && (
         <details className={`${panel} mt-6 p-5`}>

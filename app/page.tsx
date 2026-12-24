@@ -1,10 +1,13 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { tagLabel, tagPath, TYPE_INFO } from "@/lib/display";
 import { getHome } from "@/lib/queries";
 import { pageMetadata, website } from "@/lib/seo";
 import { ItemGrid } from "./components/item-card";
 import { JsonLd } from "./components/json-ld";
+import { PulseLine } from "./components/pulse-line";
 import { SearchForm } from "./components/search-form";
+import { Ticker } from "./components/ticker";
 import { chip, sectionTitle, textLink } from "./ui";
 
 // Ingest refreshes the page when it finishes; this is the fallback.
@@ -17,16 +20,26 @@ export const metadata = pageMetadata({
 });
 
 export default async function Home() {
-  const { top, newThisWeek, tags } = await getHome();
+  const { top, newThisWeek, tags, justLanded } = await getHome();
   return (
     <>
       <JsonLd data={website()} />
-      <section className="hero-glow py-10 sm:py-14">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">What&apos;s trending in AI</h1>
-        <p className="mt-3 max-w-xl text-muted-foreground sm:text-lg">
-          New models, papers and repos, explained in plain English.
+      <section className="hero-glow pt-10 sm:pt-14">
+        <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">
+          {"What's trending in AI".split(" ").map((word, i) => (
+            <Fragment key={word}>
+              {i > 0 && " "}
+              <span className="rise inline-block" style={{ animationDelay: `${i * 70}ms` }}>{word}</span>
+            </Fragment>
+          ))}
+        </h1>
+        <p className="mt-3 max-w-2xl text-muted-foreground sm:text-lg">
+          The models, papers and code gaining ground right now, ranked by real growth and explained in plain English.
         </p>
         <SearchForm />
+        <p className="mt-3 text-sm text-muted-foreground">
+          New to AI? <Link href="/guide" className={`${textLink} -my-3 inline-block py-3`}>Start with the beginner&apos;s guide</Link>
+        </p>
         {tags.length > 0 && (
           <ul aria-label="Browse by tag" className="mt-5 flex flex-wrap gap-2 lg:gap-1.5">
             {tags.map(({ tag, count }) => (
@@ -38,7 +51,10 @@ export default async function Home() {
             ))}
           </ul>
         )}
+        <PulseLine className="my-6" />
       </section>
+
+      {justLanded.length > 0 && <Ticker items={justLanded} />}
 
       {top.map(({ type, items }) => (
         <section key={type} className="mb-12">
