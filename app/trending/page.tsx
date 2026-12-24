@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cachedLicenses, listPage } from "@/lib/cached";
 import { AI_TAGS, ITEM_TYPES } from "@/lib/constants";
 import { tagLabel, TYPE_INFO } from "@/lib/display";
 import { first, parseFilters, withFilters, type SearchParams } from "@/lib/filters";
-import { getLicenses, listItems } from "@/lib/queries";
 import { breadcrumbs, pageMetadata } from "@/lib/seo";
 import { ItemList } from "../components/item-list";
 import { JsonLd } from "../components/json-ld";
@@ -27,7 +27,7 @@ export default async function TrendingPage({ searchParams }: Props) {
   const params = await searchParams;
   const filters = parseFilters(params);
   const cursor = first(params.cursor);
-  const [page, licenses] = await Promise.all([listItems(filters, cursor), getLicenses()]);
+  const [page, licenses] = await Promise.all([listPage(filters, cursor), cachedLicenses()]);
   const filtered = Object.values(filters).some(Boolean);
   // Keep a license from the URL selectable even if it is too rare for the list.
   const licenseOptions = [...new Set([...licenses, ...(filters.license ? [filters.license] : [])])];

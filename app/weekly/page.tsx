@@ -4,7 +4,8 @@ import { getDigestWeeks } from "@/lib/queries";
 import { weekPath } from "@/lib/week";
 import { pageTitle } from "../ui";
 
-export const dynamic = "force-dynamic";
+// Ingest refreshes this when a new week starts; the hour is the fallback.
+export const revalidate = 3600;
 
 export const metadata = pageMetadata({
   title: "Weekly AI Digest | ModelPulse",

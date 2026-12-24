@@ -127,6 +127,7 @@ Do these in order: the first build on Vercel needs a database that can be reache
    `AI_DAILY_LIMIT` are optional and go under Variables.
 3. **First data.** Actions, Ingest, Run workflow. After that it runs by itself every 4 hours.
 4. **Vercel.** Import the repository. Add `MONGODB_URI` and `REVALIDATE_SECRET` (the same value as in GitHub), then deploy.
+   `vercel.json` runs the pages in Mumbai (`bom1`). Change it to the region closest to your database: every query makes that trip.
 5. **Address.** Set `SITE_URL` to the site's public address in both Vercel and the GitHub secrets, then redeploy.
 6. **Google Search Console.** Add the site as a URL-prefix property and verify it. The HTML file method works:
    put Google's file in `public/`. Then submit `/sitemap.xml` under Sitemaps.
@@ -143,7 +144,7 @@ where GitHub pauses schedules after 60 days without a commit; the Actions tab ha
   their canonical address is the plain page.
 - `/sitemap.xml` links the page, item, tag and weekly sitemaps. `/robots.txt` blocks `/api`.
 - Each item has its own share image, and structured data built in `lib/seo.ts`.
-- Pages are cached for an hour. When `REVALIDATE_SECRET` is set, ingest asks the site to refresh as soon as it finishes.
+- Pages are cached for an hour. When `REVALIDATE_SECRET` is set, ingest asks the site to refresh as soon as it finishes, then visits the main pages once so they are ready.
 
 `npm run build` reads the database, so it must be running.
 

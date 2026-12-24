@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import type { ItemType } from "@/lib/constants";
+import { listPage } from "@/lib/cached";
 import { TYPE_INFO } from "@/lib/display";
 import { TYPE_EXPLAINED } from "@/lib/explain";
 import { first, parseFilters, type SearchParams } from "@/lib/filters";
-import { listItems } from "@/lib/queries";
 import { breadcrumbs, pageMetadata } from "@/lib/seo";
 import { pageTitle } from "../ui";
 import { GuideLink } from "./guide-link";
@@ -36,7 +36,7 @@ export async function TypePage({ type, searchParams }: { type: ItemType } & Prop
   const params = await searchParams;
   const cursor = first(params.cursor);
   const filters = { type, sort: parseFilters(params).sort };
-  const page = await listItems(filters, cursor);
+  const page = await listPage(filters, cursor);
   const { plural, path } = TYPE_INFO[type];
   return (
     <div className="py-8 sm:py-10">

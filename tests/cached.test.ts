@@ -1,0 +1,29 @@
+import { beforeEach, expect, it, vi } from "vitest";
+
+const listItems = vi.hoisted(() => vi.fn(async () => ({ items: [] })));
+const fromCache = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/queries", () => ({ listItems, getLicenses: vi.fn(), getTagCounts: vi.fn() }));
+vi.mock("next/cache", () => ({
+  unstable_cache: (load: (...args: unknown[]) => unknown) => (...args: unknown[]) => {
+    fromCache(...args);
+    return load(...args);
+  },
+}));
+const { listPage } = await import("@/lib/cached");
+
+beforeEach(() => vi.clearAllMocks());
+
+it("caches first pages under one key per set of filters", async () => {
+  await listPage({ sort: "new", type: "model" });
+  await listPage({ type: "model", sort: "new", q: undefined });
+  const [first, second] = fromCache.mock.calls.map((call) => JSON.stringify(call));
+  expect(second).toBe(first);
+});
+
+it("never caches searches, licenses or later pages", async () => {
+  await listPage({ q: "qwen" });
+  await listPage({ license: "mit" });
+  await listPage({ type: "model" }, "12_abc");
+  expect(fromCache).not.toHaveBeenCalled();
+  expect(listItems).toHaveBeenLastCalledWith({ type: "model" }, "12_abc");
+});

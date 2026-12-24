@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cachedTagCounts, listPage } from "@/lib/cached";
 import { AI_TAGS, type AiTag } from "@/lib/constants";
 import { tagLabel, tagPath } from "@/lib/display";
 import { TAG_EXPLAINED } from "@/lib/explain";
 import { first, parseFilters, type SearchParams } from "@/lib/filters";
-import { getTagCounts, listItems } from "@/lib/queries";
 import { breadcrumbs, pageMetadata } from "@/lib/seo";
 import { GuideLink } from "@/app/components/guide-link";
 import { ItemList } from "@/app/components/item-list";
@@ -23,7 +23,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const tag = await findTag(params);
   if (!tag) return {};
   const query = await searchParams;
-  const used = (await getTagCounts()).some((entry) => entry.tag === tag);
+  const used = (await cachedTagCounts()).some((entry) => entry.tag === tag);
   return pageMetadata({
     title: `${tagLabel(tag)}: Trending AI Models, Papers & Repos | ModelPulse`,
     description: `${TAG_EXPLAINED[tag]} See the models, papers and repos trending now.`,
@@ -38,7 +38,7 @@ export default async function TagPage({ params, searchParams }: Props) {
   const query = await searchParams;
   const cursor = first(query.cursor);
   const filters = { tag, sort: parseFilters(query).sort };
-  const page = await listItems(filters, cursor);
+  const page = await listPage(filters, cursor);
   return (
     <div className="py-8 sm:py-10">
       <JsonLd data={breadcrumbs([tagLabel(tag), tagPath(tag)])} />

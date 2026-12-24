@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { ITEM_TYPES, type ItemType } from "@/lib/constants";
 import { formatCompact, formatDate, formatOwners, itemPath, TYPE_INFO } from "@/lib/display";
-import { getDigest, type DigestEntry } from "@/lib/queries";
+import { getDigest, getDigestWeeks, type DigestEntry } from "@/lib/queries";
 import { breadcrumbs, digestJsonLd, pageMetadata } from "@/lib/seo";
 import { weekDays, weekPath } from "@/lib/week";
 import { TagList } from "../../components/badges";
@@ -13,9 +13,9 @@ import { pageTitle, panel, secondaryButton, sectionTitle } from "../../ui";
 
 type Props = { params: Promise<{ week: string }> };
 
-// Built on the first visit, then refreshed at most once an hour.
+// The newest week is built with the site and older ones on their first visit, then refreshed at most once an hour.
 export const revalidate = 3600;
-export const generateStaticParams = () => [];
+export const generateStaticParams = async () => (await getDigestWeeks()).slice(0, 1).map(({ week }) => ({ week }));
 
 const load = cache(async (week: string) => {
   const days = weekDays(week);

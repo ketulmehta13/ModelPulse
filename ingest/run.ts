@@ -1,9 +1,11 @@
 import { parseArgs } from "node:util";
 import { connectDb, disconnectDb } from "../lib/db";
+import { AI_TAGS } from "../lib/constants";
 import { env } from "../lib/env";
 import { postJson } from "../lib/http";
 import { getLlm } from "../lib/llm";
 import { ensureIndexes } from "../lib/models";
+import { tagPath } from "../lib/display";
 import { siteUrl } from "../lib/site";
 import { adapters } from "./adapters";
 import { saveDigest } from "./digest";
@@ -29,6 +31,18 @@ async function summarise(): Promise<boolean> {
   return !report.error;
 }
 
+/** Visits the main pages once, so the first real visitor does not wait for the new data. */
+async function warmSite() {
+  const paths = ["/", "/trending", "/models", "/papers", "/repos", "/weekly", "/about", ...AI_TAGS.map(tagPath)];
+  let ready = 0;
+  for (const path of paths) {
+    const response = await fetch(siteUrl(path), { signal: AbortSignal.timeout(20_000) }).catch(() => null);
+    await response?.text().catch(() => null);
+    if (response?.ok) ready++;
+  }
+  console.log(`pages prepared: ${ready} of ${paths.length}`);
+}
+
 /** Asks the site to show the new data now instead of within the hour. */
 async function refreshSite() {
   const secret = env().REVALIDATE_SECRET;
@@ -36,6 +50,7 @@ async function refreshSite() {
   try {
     await postJson(siteUrl("/api/revalidate"), { authorization: `Bearer ${secret}` }, {}, 15_000);
     console.log("site refreshed");
+    await warmSite();
   } catch (error) {
     console.warn(`could not refresh the site: ${(error as Error).message}. It updates by itself within an hour.`);
   }
