@@ -98,12 +98,11 @@ describe("runPipeline", () => {
       type: "repo", title: sourceId.split("/")[1], source: "github", sourceId, slug: sourceId.replace("/", "-"),
       url: "https://example.com", publishedAt: day(0), firstSeenAt: day(0), lastSeenAt: day(0), license: "mit", ...extra,
     });
-    const topics = Array.from({ length: 20 }, (_, i) => `topic-${i}`);
+    const bait = ["rag", "thing-tutorial", "thing-review", "install-thing"];
     await Promise.all([
       add("someone/Milvus"), add("milvus-io/milvus"), add("someone/milvus-notes"),
-      add("bulk/anything", { tags: topics, license: "other", metrics: { stars: 66 } }),
-      add("real/popular", { tags: topics, license: "other", metrics: { stars: 900 } }),
-      add("real/licensed", { tags: topics, metrics: { stars: 66 } }),
+      add("bulk/anything", { tags: bait, metrics: { stars: 5000 } }),
+      add("real/course", { tags: ["rag", "llm-tutorial", "python"] }),
     ]);
     expect(await runPipeline([returning()], day(0))).toMatchObject({ blocked: 2 });
     expect((await Item.find({ status: "hidden" }).distinct("sourceId")).sort()).toEqual(["bulk/anything", "someone/Milvus"]);

@@ -35,8 +35,15 @@ const OFFICIAL: Record<string, string[]> = {
   weaviate: ["weaviate"],
 };
 
-/** Repos made in bulk with bought stars: every topic slot filled, no recognised license, few stars. */
-const MASS_PRODUCED: QueryFilter<ItemData> = { tags: { $size: 20 }, license: "other", "metrics.stars": { $lt: 100 } };
+/**
+ * Repos made in bulk to spread downloads fill their topics with search phrases, such as
+ * "milvus-tutorial", "milvus-review" and "milvus-portable". Stars are no help: theirs are bought.
+ */
+const SEARCH_BAIT =
+  "^(install|setup|beginner|download|alternative-to)-|-(tutorial|review|basics|features|comparison|portable|premium|ultimate|unlocker|for-beginners|workflow-tips|new-version|setup-guide|installation-guide|system-requirements|pc|windows-11)$";
+const MASS_PRODUCED: QueryFilter<ItemData> = {
+  $expr: { $gte: [{ $size: { $filter: { input: "$tags", cond: { $regexMatch: { input: "$$this", regex: SEARCH_BAIT } } } } }, 3] },
+};
 
 const COPIES: QueryFilter<ItemData>[] = Object.entries(OFFICIAL).map(([name, owners]) => ({
   sourceId: { $regex: `^(?!(${owners.join("|")})/)[^/]+/${name}$`, $options: "i" },
