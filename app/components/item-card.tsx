@@ -3,6 +3,7 @@ import { formatCompact, formatOwners, itemPath, metricWord } from "@/lib/display
 import type { CardData } from "@/lib/queries";
 import { card } from "../ui";
 import { TagList, TypeBadge } from "./badges";
+import { SaveButton } from "./save-button";
 import { TimeAgo } from "./time-ago";
 
 function ItemCard({ item }: { item: CardData }) {
@@ -10,13 +11,14 @@ function ItemCard({ item }: { item: CardData }) {
     <li className={`${card} relative flex flex-col p-5`}>
       <div className="flex items-center justify-between gap-3">
         <TypeBadge type={item.type} />
-        <span className="text-xs text-muted-foreground">
+        <span className="ml-auto text-xs text-muted-foreground">
           {formatCompact(item.metric)} {metricWord(item.type, item.metric)}
           {item.delta7d > 0 && <span title="Growth in the last 7 days"> · +{formatCompact(item.delta7d)} this week</span>}
         </span>
+        <SaveButton id={item.id} title={item.title} />
       </div>
       <h3 className="mt-3 line-clamp-3 font-semibold break-words">
-        {/* The link covers the whole card; the tags sit above it. */}
+        {/* The link covers the whole card; the tags and the save button sit above it. */}
         <Link href={itemPath(item)} prefetch={false} className="after:absolute after:inset-0 after:rounded-card">
           {item.title}
         </Link>

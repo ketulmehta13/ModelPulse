@@ -5,7 +5,8 @@ import { connectDb, disconnectDb } from "@/lib/db";
 import { timeAgo } from "@/lib/display";
 import { parseFilters, withFilters } from "@/lib/filters";
 import { ensureIndexes, Item, MetricSnapshot } from "@/lib/models";
-import { getHistory, getHome, getIndexableItems, getItem, getRelated, getTagCounts, listItems, suggestItems } from "@/lib/queries";
+import { getCards, getHistory, getHome, getIndexableItems, getItem, getRelated, getTagCounts, listItems, suggestItems } from "@/lib/queries";
+import { parseIds, savedLink } from "@/lib/saved";
 import { isIndexable } from "@/lib/visibility";
 import { topicsFor } from "@/lib/topics";
 import { buildSample } from "@/scripts/build-sample";
@@ -88,6 +89,22 @@ describe("suggestItems", () => {
   it("keeps to the limit and survives odd input", async () => {
     expect(await suggested("a", 5)).toHaveLength(5);
     for (const q of ['"', "(.*", "\\", "$where", "zzzz", "]-["]) expect(await suggested(q)).toEqual([]);
+  });
+});
+
+describe("saved items", () => {
+  it("returns cards in the order of the list, also stale ones, but never hidden ones", async () => {
+    const [a, b, c] = (await listItems({}, undefined, 3)).items.map((i) => i.id) as [string, string, string];
+    await Item.updateOne({ _id: a }, { status: "stale" });
+    await Item.updateOne({ _id: b }, { status: "hidden" });
+    expect((await getCards([c, "0".repeat(24), b, a])).map((i) => i.id)).toEqual([c, a]);
+    await Item.updateMany({ _id: { $in: [a, b] } }, { status: "active" });
+  });
+  it("keeps only valid ids, each once, and survives a trip through a link", () => {
+    const [a, b] = ["a".repeat(24), "b".repeat(24)] as const;
+    expect(parseIds(`${a},nonsense,,${b},${a}`)).toEqual([a, b]);
+    for (const bad of [null, {}, 5, "", [{ $ne: 1 }, 7]]) expect(parseIds(bad)).toEqual([]);
+    expect(parseIds(new URL(savedLink("https://example.com", [b, a])).hash.slice(1))).toEqual([b, a]);
   });
 });
 

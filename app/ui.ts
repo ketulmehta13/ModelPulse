@@ -12,6 +12,9 @@ const button =
 export const primaryButton = `${button} border-primary bg-primary [background-image:var(--primary-sheen)] text-primary-foreground hover:bg-primary/90 hover:[background-image:none]`;
 export const secondaryButton = `${button} border-border bg-card text-card-foreground hover:bg-muted`;
 
+export const iconButton =
+  "grid size-11 cursor-pointer place-items-center rounded-card text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground lg:size-9";
+
 export const panel = "rounded-card border border-border bg-card text-card-foreground shadow-surface";
 export const card = `${panel} transition-[box-shadow,border-color] duration-150 hover:border-primary/30 hover:shadow-float`;
 export const chip =

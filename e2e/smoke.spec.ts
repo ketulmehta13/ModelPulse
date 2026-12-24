@@ -89,3 +89,44 @@ test("the search box suggests items while typing", async ({ page }) => {
   await page.getByRole("button", { name: /See all results/ }).click();
   await expect(page).toHaveURL(/\/trending\?q=router/);
 });
+
+test("items can be saved, found again and moved to another browser", async ({ page, browser }) => {
+  await page.goto("/saved");
+  await expect(page.getByText("Nothing saved yet")).toBeVisible();
+
+  await page.goto("/");
+  const cards = page.locator("main li").filter({ has: page.getByRole("heading", { level: 3 }) });
+  const [first, second] = [(await cards.nth(0).locator("h3").textContent())!, (await cards.nth(1).locator("h3").textContent())!];
+  // Saving does not open the card.
+  await cards.nth(0).getByRole("button", { name: /^Save / }).click();
+  await cards.nth(1).getByRole("button", { name: /^Save / }).click();
+  await expect(page).toHaveURL(/\/$/);
+  expect(await fitsTheScreen(page)).toBe(true);
+
+  await page.reload();
+  await page.getByRole("link", { name: "Saved items, 2" }).click();
+  await expect(page.locator("main h3")).toHaveText([second, first]);
+  expect(await fitsTheScreen(page)).toBe(true);
+
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copy my list link" }).click();
+  await expect(page.getByRole("button", { name: "Link copied" })).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+
+  // A new context has its own storage, like another device.
+  const other = await (await browser.newContext()).newPage();
+  await other.goto(link);
+  await expect(other.locator("main h3")).toHaveText([second, first]);
+  await other.getByRole("button", { name: "Add 2 items to my list" }).click();
+  await expect(other.getByText("2 items, kept in this browser only")).toBeVisible();
+  await other.reload();
+  await expect(other.locator("main h3")).toHaveText([second, first]);
+
+  // Removing keeps the card on screen until the next visit, so a slip can be undone.
+  await other.getByRole("button", { name: `Save ${first}`, exact: true }).click();
+  await expect(other.getByText("1 item, kept")).toBeVisible();
+  await expect(other.locator("main h3")).toHaveCount(2);
+  await other.reload();
+  await expect(other.locator("main h3")).toHaveText([second]);
+  await other.context().close();
+});

@@ -138,6 +138,12 @@ Do these in order: the first build on Vercel needs a database that can be reache
 On a private repository, Actions minutes are limited, and each scheduled run uses some. They are free on a public one,
 where GitHub pauses schedules after 60 days without a commit; the Actions tab has a button to turn them back on.
 
+## Saved items
+
+The bookmark on a card stores the item's id in the visitor's browser (`localStorage`), so there are no accounts and nothing
+about visitors is kept in the database. `/saved` loads the current cards for those ids. "Copy my list link" puts the ids after the `#`
+of the address, which opens the list on another device.
+
 ## Search engines
 
 - Only the production site can be indexed (`VERCEL_ENV=production`). Previews and local builds send `noindex`.

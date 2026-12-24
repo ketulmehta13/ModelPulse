@@ -170,6 +170,14 @@ export async function getItem(type: ItemType, slug: string): Promise<StoredItem 
   return (await Item.findOne({ slug, type, status: { $ne: "hidden" } }).lean()) as StoredItem | null;
 }
 
+/** Cards for a saved list, in its order. Items that have been hidden since are left out. */
+export async function getCards(ids: string[]): Promise<CardData[]> {
+  await connectDb();
+  const found = (await Item.find({ _id: { $in: ids }, status: { $ne: "hidden" } }).select(CARD_FIELDS).lean()) as StoredItem[];
+  const cards = new Map(found.map((item) => [String(item._id), toCard(item)]));
+  return ids.flatMap((id) => cards.get(id) ?? []);
+}
+
 const SITEMAP_LIMIT = 50_000;
 
 /** Items search engines may index: visible, with their own summary. Matches isIndexable(). */
