@@ -20,6 +20,7 @@
     "seed:clear": "tsx --env-file-if-exists=.env scripts/seed.ts --clear"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "fast-xml-parser": "^5.12.1",
     "mongoose": "^9.13.6",
     "next": "^16.5.3",

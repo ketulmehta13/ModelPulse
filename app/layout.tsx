@@ -8,6 +8,7 @@ import { Footer } from "./footer";
 import { Nav } from "./nav";
 import { ThemeToggle } from "./theme-toggle";
 import { container } from "./ui";
+import { Analytics } from "@vercel/analytics/next";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl("/")),
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <main className={`${container} pb-16`}>{children}</main>
         </div>
         <Footer />
+        <Analytics />
       </body>
     </html>
   );
