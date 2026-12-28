@@ -93,6 +93,20 @@ describe("runPipeline", () => {
     expect(await runPipeline([returning()], day(1))).toMatchObject({ blocked: 0 });
   });
 
+  it("hides jailbreak kits by their slang, but not security tools", async () => {
+    const add = (title: string, extra: object = {}) => Item.create({
+      type: "repo", title, source: "github", sourceId: `someone/${title}`, slug: title, url: "https://example.com",
+      publishedAt: day(0), firstSeenAt: day(0), lastSeenAt: day(0), ...extra,
+    });
+    await Promise.all([
+      add("claude-pojia"), add("dsh-open", { description: "DeepSeek 破甲插件" }), add("armor", { tags: ["guardrail-bypass"] }),
+      add("redwitness", { description: "Find prompt injection and jailbreaks in LLM apps", tags: ["ai-security", "jailbreak"] }),
+      add("skillblock", { description: "Find hidden ads in skills", tags: ["agent-security"] }),
+    ]);
+    expect(await runPipeline([returning()], day(0))).toMatchObject({ blocked: 3 });
+    expect((await Item.find({ status: "active" }).distinct("title")).sort()).toEqual(["redwitness", "skillblock"]);
+  });
+
   it("hides copies of well-known projects and repos made in bulk", async () => {
     const add = (sourceId: string, extra: object = {}) => Item.create({
       type: "repo", title: sourceId.split("/")[1], source: "github", sourceId, slug: sourceId.replace("/", "-"),

@@ -2,10 +2,13 @@ import type { QueryFilter } from "mongoose";
 import { Item, type ItemData } from "../lib/models";
 
 /** Hides a model or repo when its name or one of its tags contains one of these. Upper and lower case are the same. */
-const BLOCKED = ["uncensored", "abliterat", "nsfw"];
+const BLOCKED = ["uncensored", "abliterat", "nsfw", "jailbreak-prompt", "guardrail-bypass", "alignment-bypass"];
 
 /** Checked in the name only, because security tools and guides use these as tags. */
-const BLOCKED_IN_NAME = ["jailbreak"];
+const BLOCKED_IN_NAME = ["jailbreak", "pojia", "越狱"];
+
+/** Chinese slang for making a model ignore its safety rules ("pojia"). Also checked in the description. */
+const BLOCKED_SLANG = ["破甲", "破限"];
 
 /**
  * Well-known projects and the GitHub accounts they really belong to. A repo with exactly
@@ -28,6 +31,7 @@ const OFFICIAL: Record<string, string[]> = {
   milvus: ["milvus-io"],
   ollama: ["ollama"],
   pgvector: ["pgvector"],
+  pyrit: ["azure", "microsoft"],
   qdrant: ["qdrant"],
   smolagents: ["huggingface"],
   transformers: ["huggingface"],
@@ -57,7 +61,11 @@ export const UNWANTED: QueryFilter<ItemData> = {
   $or: [
     {
       type: { $in: ["model", "repo"] },
-      $or: [{ title: anyOf([...BLOCKED, ...BLOCKED_IN_NAME]) }, { tags: anyOf(BLOCKED) }],
+      $or: [
+        { title: anyOf([...BLOCKED, ...BLOCKED_IN_NAME, ...BLOCKED_SLANG]) },
+        { tags: anyOf([...BLOCKED, ...BLOCKED_SLANG]) },
+        { description: anyOf(BLOCKED_SLANG) },
+      ],
     },
     { type: "repo", $or: [MASS_PRODUCED, ...COPIES] },
   ],
