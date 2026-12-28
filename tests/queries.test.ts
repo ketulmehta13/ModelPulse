@@ -2,11 +2,12 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { badgeMarkdown, badgeSvg, badgeText } from "@/lib/badge";
 import { axis } from "@/lib/chart";
+import { comparePath, parseCompared, standout } from "@/lib/compare";
 import { connectDb, disconnectDb } from "@/lib/db";
 import { timeAgo } from "@/lib/display";
 import { parseFilters, withFilters } from "@/lib/filters";
 import { ensureIndexes, Item, MetricSnapshot } from "@/lib/models";
-import { getBadge, getCards, getHistory, getHome, getIndexableItems, getItem, getRelated, getTagCounts, listItems, suggestItems } from "@/lib/queries";
+import { getBadge, getCards, getCompared, getHistory, getHome, getIndexableItems, getItem, getRelated, getTagCounts, listItems, suggestItems } from "@/lib/queries";
 import { parseIds, savedLink } from "@/lib/saved";
 import { isIndexable } from "@/lib/visibility";
 import { COMPUTERS, findComputer } from "@/lib/hardware";
@@ -90,7 +91,7 @@ describe("listItems", () => {
 });
 
 describe("suggestItems", () => {
-  const suggested = async (q: string, limit?: number) => (await suggestItems(q, limit)).map((i) => i.title);
+  const suggested = async (q: string, limit?: number) => (await suggestItems(q, { limit })).map((i) => i.title);
 
   it("puts titles that start with the text first, without repeats", async () => {
     const found = await suggested("rout");
@@ -117,6 +118,40 @@ describe("saved items", () => {
     expect(parseIds(`${a},nonsense,,${b},${a}`)).toEqual([a, b]);
     for (const bad of [null, {}, 5, "", [{ $ne: 1 }, 7]]) expect(parseIds(bad)).toEqual([]);
     expect(parseIds(new URL(savedLink("https://example.com", [b, a])).hash.slice(1))).toEqual([b, a]);
+  });
+});
+
+describe("comparisons", () => {
+  const router = "sample-northlight-router-8b-instruct";
+  const chart = "sample-lumen-chartreader-3b";
+
+  it("returns models in the order asked, without hidden, unknown or other items", async () => {
+    const guard = "sample-harbor-guard-mini";
+    await Item.updateOne({ slug: guard }, { status: "hidden" });
+    const repo = (await Item.findOne({ type: "repo" }).lean())!.slug;
+    const found = await getCompared([chart, repo, guard, "nope", router]);
+    await Item.updateOne({ slug: guard }, { status: "active" });
+    expect(found.map((model) => model.slug)).toEqual([chart, router]);
+    expect(found[1]).toMatchObject({ title: "Router-8B-Instruct", params: 8e9, license: "apache-2.0", level: "intermediate" });
+    expect(await getCompared([])).toEqual([]);
+  });
+  it("suggests only models when asked to", async () => {
+    const found = await suggestItems("rout", { type: "model" });
+    expect(found.map((item) => item.title).sort()).toEqual(["Router-1B", "Router-8B-Instruct"]);
+  });
+  it("reads three valid slugs at most, each once, and writes them back", () => {
+    expect(parseCompared("a,b,a,c,d")).toEqual(["a", "b", "c"]);
+    expect(parseCompared(["a,<b>,", "x"])).toEqual(["a"]);
+    expect(parseCompared(undefined)).toEqual([]);
+    expect(comparePath(["a", "b", "a"])).toBe("/compare?m=a,b");
+    expect(comparePath([])).toBe("/compare");
+  });
+  it("marks a value only when it is alone at the top", () => {
+    expect(standout([1, 3, 2], "high")).toBe(1);
+    expect(standout([5, undefined, 2], "low")).toBe(2);
+    expect(standout([3, 3, 1], "high")).toBe(-1);
+    expect(standout([4, undefined], "high")).toBe(-1);
+    expect(standout([0, -2], "high")).toBe(-1);
   });
 });
 

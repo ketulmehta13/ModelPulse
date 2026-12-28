@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
+import type { ItemType } from "@/lib/constants";
 import { formatCompact, itemPath, metricWord } from "@/lib/display";
 import type { Suggestion } from "@/lib/queries";
 import { field } from "../ui";
@@ -10,15 +11,21 @@ import { TypeBadge } from "./badges";
 
 const TYPING_PAUSE_MS = 150;
 
-type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "name"> & { wrapperClass?: string };
+type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "name"> & {
+  wrapperClass?: string;
+  /** For choosing one item instead of searching: which items to offer, and where a choice leads. */
+  pick?: { type: ItemType; skip: string[]; href: (slug: string) => string };
+};
 
 /** The search field with matching items below it as you type. Without JavaScript it is a normal field. */
-export function SearchBox({ wrapperClass = "", ...input }: Props) {
+export function SearchBox({ wrapperClass = "", pick, ...input }: Props) {
   const router = useRouter();
   const listId = useId();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const type = pick?.type;
+  const hrefOf = (item: Suggestion) => pick?.href(item.slug) ?? itemPath(item);
   const [found, setFound] = useState<{ query: string; items: Suggestion[] }>();
 
   useEffect(() => {
@@ -26,7 +33,7 @@ export function SearchBox({ wrapperClass = "", ...input }: Props) {
     const request = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(`/api/suggest?q=${encodeURIComponent(query)}`, { signal: request.signal });
+        const response = await fetch(`/api/suggest?q=${encodeURIComponent(query)}${type ? `&type=${type}` : ""}`, { signal: request.signal });
         if (!response.ok) throw new Error(`Suggestions failed: ${response.status}`);
         const items: Suggestion[] = await response.json();
         setFound({ query, items });
@@ -40,9 +47,9 @@ export function SearchBox({ wrapperClass = "", ...input }: Props) {
       clearTimeout(timer);
       request.abort();
     };
-  }, [query]);
+  }, [query, type]);
 
-  const items = found?.items ?? [];
+  const items = (found?.items ?? []).filter((item) => !pick?.skip.includes(item.slug));
   // Earlier matches stay while the next ones load, so the list does not flicker.
   const shown = open && query.length > 1 && found !== undefined && (items.length > 0 || found.query === query);
 
@@ -68,10 +75,13 @@ export function SearchBox({ wrapperClass = "", ...input }: Props) {
       const next = ((active + 1 + (event.key === "ArrowDown" ? 1 : -1) + places) % places) - 1;
       setActive(next);
       document.getElementById(`${listId}-${next}`)?.scrollIntoView({ block: "nearest" });
-    } else if (event.key === "Enter" && items[active]) {
+    } else if (event.key === "Enter") {
+      // There is no search to fall back to when choosing, so Enter takes the first match.
+      const chosen = items[active] ?? (pick && items[0]);
+      if (!chosen) return;
       event.preventDefault();
       setOpen(false);
-      router.push(itemPath(items[active]));
+      router.push(hrefOf(chosen));
     }
   }
 
@@ -114,7 +124,7 @@ export function SearchBox({ wrapperClass = "", ...input }: Props) {
               aria-selected={i === active}
               tabIndex={-1}
               prefetch={false}
-              href={itemPath(item)}
+              href={hrefOf(item)}
               onClick={() => setOpen(false)}
               className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-1.5 text-sm hover:bg-muted ${i === active ? "bg-muted" : ""}`}
             >
@@ -129,7 +139,7 @@ export function SearchBox({ wrapperClass = "", ...input }: Props) {
             </Link>
           ))}
         </div>
-        {items.length ? (
+        {items.length ? !pick && (
           <button className="min-h-11 w-full cursor-pointer rounded-lg px-3 text-left text-sm text-link hover:bg-muted">
             See all results for “{query}”
           </button>

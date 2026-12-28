@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { computerLabel, COMPUTERS, fitOf, formatGb, formatParams, memoryNeeded, VERSIONS, verdict, type Fit } from "@/lib/hardware";
+import { bestVersion, computerLabel, COMPUTERS, fitOf, formatGb, formatParams, memoryNeeded, VERSIONS, verdict, type Fit } from "@/lib/hardware";
 import { withFilters, type Filters } from "@/lib/filters";
 import { field, panel, secondaryButton, sectionTitle, textLink } from "../ui";
 import { Icon } from "./icons";
@@ -19,6 +19,37 @@ function ComputerOptions() {
       {items.map((computer) => <option key={computer.id} value={computer.id}>{computerLabel(computer)}</option>)}
     </optgroup>
   ));
+}
+
+/** The visitor's computer. Changing it updates every answer on the page. */
+export function ComputerSelect() {
+  const computer = useComputer();
+  return (
+    <>
+      <label htmlFor="computer" className="mb-1 block text-sm text-muted-foreground">Your graphics card or computer</label>
+      <select id="computer" value={computer?.id ?? ""} onChange={(event) => setComputer(event.target.value)} className={field}>
+        <option value="">Choose yours</option>
+        <ComputerOptions />
+      </select>
+    </>
+  );
+}
+
+/** The short answer for one model in a comparison. */
+export function RunsOn({ params }: { params?: number }) {
+  const computer = useComputer();
+  if (!params) return "Size unknown";
+  if (!computer) return <span className="text-muted-foreground">Choose your computer above</span>;
+  const best = bestVersion(params, computer);
+  const fit = best?.fit ?? "no";
+  return (
+    <span className="flex gap-1.5">
+      <Icon name={best ? "check" : "x"} className={`mt-1 size-4 shrink-0 ${FITS[fit].tone}`} />
+      {best
+        ? `${fit === "yes" ? "Yes" : "Only just"}, the ${best.version.name.toLowerCase()}`
+        : `No, needs about ${formatGb(memoryNeeded(params, VERSIONS[0]))}`}
+    </span>
+  );
 }
 
 /** On model pages: how much memory each version needs, and whether the visitor's computer has it. */
@@ -41,11 +72,7 @@ export function CanIRunIt({ params }: { params?: number | null }) {
       <h2 id="can-i-run-it" className={sectionTitle}>Can I run it?</h2>
       <div className="mt-3 grid gap-x-8 gap-y-5 lg:grid-cols-2">
         <div>
-          <label htmlFor="computer" className="mb-1 block text-sm text-muted-foreground">Your graphics card or computer</label>
-          <select id="computer" value={computer?.id ?? ""} onChange={(event) => setComputer(event.target.value)} className={field}>
-            <option value="">Choose yours</option>
-            <ComputerOptions />
-          </select>
+          <ComputerSelect />
           <div aria-live="polite">
             {answer ? (
               <p className="mt-3 flex gap-2 leading-relaxed font-semibold">

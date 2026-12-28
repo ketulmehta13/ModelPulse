@@ -73,10 +73,15 @@ export function fitOf(params: number, version: Version, computer: Computer): Fit
   return share > COMFORTABLE ? "tight" : "yes";
 }
 
+/** The largest version that fits well, or else the largest that only just fits. */
+export function bestVersion(params: number, computer: Computer): { version: Version; fit: Fit } | undefined {
+  const fits = VERSIONS.map((version) => ({ version, fit: fitOf(params, version, computer) }));
+  return fits.findLast(({ fit }) => fit === "yes") ?? fits.findLast(({ fit }) => fit === "tight");
+}
+
 /** The answer in one sentence, for the largest version that fits. */
 export function verdict(params: number, computer: Computer): { fit: Fit; text: string } {
-  const fits = VERSIONS.map((version) => ({ version, fit: fitOf(params, version, computer) }));
-  const best = fits.findLast(({ fit }) => fit === "yes") ?? fits.findLast(({ fit }) => fit === "tight");
+  const best = bestVersion(params, computer);
   const slow = computer.kind === "cpu" ? " Expect slow answers without a graphics card." : "";
   if (!best) {
     return { fit: "no", text: `No. Even the 4-bit version needs about ${formatGb(memoryNeeded(params, VERSIONS[0]))}, and yours can use about ${formatGb(usableMemory(computer))}.` };

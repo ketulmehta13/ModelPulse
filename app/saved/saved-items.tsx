@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { comparePath, MAX_COMPARED } from "@/lib/compare";
 import type { CardData } from "@/lib/queries";
 import { parseIds, SAVED_BATCH, savedLink } from "@/lib/saved";
 import { loadSavedItems } from "../components/actions";
@@ -51,12 +52,23 @@ function OwnList({ saved }: { saved: string[] }) {
       </div>
     );
   }
+  const models = saved.flatMap((id) => cards.find((card) => card.id === id && card.type === "model") ?? []);
+  const compared = models.slice(0, MAX_COMPARED);
   return (
     <>
       <p className="mt-2 max-w-2xl text-muted-foreground">
         {items(saved.length)}, kept in this browser only. Copy your list link to open them on another device or to keep a backup.
       </p>
-      {saved.length > 0 && <div className="mt-4"><ShareLink link={savedLink(location.origin, saved)} label="Copy my list link" /></div>}
+      {saved.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-start gap-3">
+          <ShareLink link={savedLink(location.origin, saved)} label="Copy my list link" />
+          {compared.length > 1 && (
+            <Link href={comparePath(compared.map((card) => card.slug))} className={secondaryButton}>
+              Compare my {models.length > MAX_COMPARED ? "latest " : ""}{compared.length} models
+            </Link>
+          )}
+        </div>
+      )}
       {gone.length > 0 && (
         <p className="mt-4 text-sm text-muted-foreground">
           {items(gone.length)} no longer on ModelPulse.{" "}

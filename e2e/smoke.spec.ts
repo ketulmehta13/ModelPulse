@@ -108,6 +108,8 @@ test("items can be saved, found again and moved to another browser", async ({ pa
   await expect(page.locator("main h3")).toHaveText([second, first]);
   expect(await fitsTheScreen(page)).toBe(true);
 
+  await expect(page.getByRole("link", { name: "Compare my 2 models" })).toHaveAttribute("href", /^\/compare\?m=[a-z\d-]+,[a-z\d-]+$/);
+
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.getByRole("button", { name: "Copy my list link" }).click();
   await expect(page.getByRole("button", { name: "Link copied" })).toBeVisible();
@@ -205,4 +207,37 @@ test("a visitor sees which models their computer can run", async ({ page }) => {
   await page.goto("/trending?q=Fewstep-XL");
   await page.getByRole("link", { name: "Fewstep-XL" }).click();
   await expect(panel.getByText(/Size unknown/)).toBeVisible();
+});
+
+test("models can be compared side by side", async ({ page }) => {
+  await page.goto("/trending?q=Router-8B");
+  await page.getByRole("link", { name: "Router-8B-Instruct" }).click();
+  await page.getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(page).toHaveURL(/\/compare\?m=sample-northlight-router-8b-instruct$/);
+
+  // Enter takes the first match, and only models are offered.
+  const box = page.getByRole("combobox", { name: "Add a model" });
+  await box.pressSequentially("chartr");
+  await expect(page.getByRole("listbox", { name: "Suggestions" }).getByRole("option")).toHaveCount(1);
+  await box.press("Enter");
+  await expect(page).toHaveURL(/router-8b-instruct,sample-lumen-chartreader-3b$/);
+  await page.getByLabel("Your graphics card or computer").selectOption("rtx-4060");
+  await expect(page.getByRole("row", { name: /Runs on your computer/ })).toContainText("Yes, the 4-bit version");
+  await expect(page.getByRole("row", { name: /Smallest memory/ })).toContainText("Lowest");
+  expect(await fitsTheScreen(page)).toBe(true);
+
+  await box.pressSequentially("askf");
+  await page.getByRole("option", { name: /AskFirst/ }).click();
+  await expect(page.getByRole("columnheader")).toHaveCount(3);
+  await expect(page.getByText("No, needs about 46 GB")).toBeVisible();
+  await expect(page.getByText(/Three is the most/)).toBeVisible();
+
+  await page.getByRole("link", { name: "Remove Router-8B-Instruct" }).click();
+  await expect(page.getByRole("columnheader")).toHaveCount(2);
+
+  await page.goto("/compare");
+  await page.getByRole("link", { name: "Compare today's top 3" }).click();
+  await expect(page.getByRole("columnheader")).toHaveCount(3);
+  await page.goto("/compare?m=nope,<script>");
+  await expect(page.getByText(/no longer on ModelPulse/)).toBeVisible();
 });

@@ -1,6 +1,6 @@
 import { Types, type QueryFilter } from "mongoose";
 import type { BadgeData } from "./badge";
-import { AI_TAGS, DAY_MS, ITEM_TYPES, type AiTag, type ItemType } from "./constants";
+import { AI_TAGS, DAY_MS, ITEM_TYPES, type AiTag, type ItemType, type Level } from "./constants";
 import { connectDb } from "./db";
 import { formatOwners } from "./display";
 import { windowStart, type Filters } from "./filters";
@@ -114,9 +114,9 @@ export async function listItems(filters: Filters, cursor?: string, limit = PAGE_
 export type Suggestion = Pick<CardData, "id" | "type" | "title" | "slug" | "metric"> & { owner: string };
 
 /** Titles with a word that starts with what was typed, then everything else a search would find. */
-export async function suggestItems(q: string, limit = 8): Promise<Suggestion[]> {
+export async function suggestItems(q: string, { type, limit = 8 }: { type?: ItemType; limit?: number } = {}): Promise<Suggestion[]> {
   const starts = searchWords(q).map((word) => ({ title: new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegex(word)}`, "iu") }));
-  const [named, others] = await Promise.all([findCards({ $and: starts }, limit), listItems({ q }, undefined, limit)]);
+  const [named, others] = await Promise.all([findCards({ $and: starts, ...(type && { type }) }, limit), listItems({ q, type }, undefined, limit)]);
   const unique = new Map([...named, ...others.items].map((card) => [card.id, card]));
   return [...unique.values()].slice(0, limit).map(({ id, type, title, slug, metric, owners }) => ({
     id, type, title, slug, metric, owner: formatOwners(owners),
@@ -180,6 +180,43 @@ export async function getCards(ids: string[]): Promise<CardData[]> {
   const found = (await Item.find({ _id: { $in: ids }, status: { $ne: "hidden" } }).select(CARD_FIELDS).lean()) as StoredItem[];
   const cards = new Map(found.map((item) => [String(item._id), toCard(item)]));
   return ids.flatMap((id) => cards.get(id) ?? []);
+}
+
+export interface ComparedModel {
+  slug: string;
+  title: string;
+  owners: string[];
+  text: string;
+  level?: Level;
+  license?: string;
+  params?: number;
+  likes: number;
+  downloads: number;
+  delta7d: number;
+  /** ISO date. */
+  publishedAt: string;
+}
+
+/** Models for a comparison, in the order asked. Unknown and hidden ones are left out. */
+export async function getCompared(slugs: string[]): Promise<ComparedModel[]> {
+  if (!slugs.length) return [];
+  await connectDb();
+  const found = (await Item.find({ type: "model", slug: { $in: slugs }, status: { $ne: "hidden" } })
+    .select("title slug orgOrAuthors description license params metrics trend.delta7d ai.summary ai.level publishedAt").lean()) as StoredItem[];
+  const models = new Map(found.map((item): [string, ComparedModel] => [item.slug, {
+    slug: item.slug,
+    title: item.title,
+    owners: item.orgOrAuthors,
+    text: item.ai?.summary ?? item.description,
+    level: item.ai?.level,
+    license: item.license ?? undefined,
+    params: item.params ?? undefined,
+    likes: item.metrics?.likes ?? 0,
+    downloads: item.metrics?.downloads ?? 0,
+    delta7d: item.trend?.delta7d ?? 0,
+    publishedAt: item.publishedAt.toISOString(),
+  }]));
+  return slugs.flatMap((slug) => models.get(slug) ?? []);
 }
 
 /** An item's place among trending items of its type, in the order of the lists, with its growth. */

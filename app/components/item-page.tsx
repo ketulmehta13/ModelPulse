@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { comparePath } from "@/lib/compare";
 import type { ItemType } from "@/lib/constants";
 import { formatDate, formatNumber, formatOwners, itemPath, tagLabel, TYPE_INFO } from "@/lib/display";
 import { LEVEL_EXPLAINED, METRIC_EXPLAINED, TAG_EXPLAINED, TYPE_EXPLAINED } from "@/lib/explain";
@@ -9,12 +10,13 @@ import { getHistory, getItem, getRelated } from "@/lib/queries";
 import { breadcrumbs, itemDescription, itemJsonLd, itemTitle, pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import { isIndexable } from "@/lib/visibility";
-import { chip, pageTitle, panel, primaryButton, sectionTitle, textLink } from "../ui";
+import { chip, pageTitle, panel, primaryButton, secondaryButton, sectionTitle, textLink } from "../ui";
 import { TagList, TypeBadge } from "./badges";
 import { CanIRunIt } from "./can-i-run-it";
 import { GetBadge } from "./get-badge";
 import { GrowthChart } from "./growth-chart";
 import { GuideLink } from "./guide-link";
+import { Icon } from "./icons";
 import { ItemGrid } from "./item-card";
 import { JsonLd } from "./json-ld";
 import { SaveButton } from "./save-button";
@@ -103,6 +105,11 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
           </a>
           <SaveButton id={String(item._id)} title={item.title} wide />
           <ShareLink link={siteUrl(itemPath(item))} label="Share" share={{ title: item.title }} />
+          {type === "model" && (
+            <Link href={comparePath([item.slug])} rel="nofollow" prefetch={false} className={`${secondaryButton} gap-2`}>
+              <Icon name="columns" className="size-4.5" />Compare
+            </Link>
+          )}
         </div>
       </header>
 

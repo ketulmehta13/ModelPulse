@@ -28,6 +28,7 @@ const COLUMNS: { heading: string; links: FooterLink[] }[] = [
   {
     heading: "Behind the pulse",
     links: [
+      { href: "/compare", label: "Compare models" },
       { href: "/guide", label: "Beginner's guide" },
       { href: "/about", label: "About ModelPulse" },
       { href: "/about#how-it-works", label: "How it works" },

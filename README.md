@@ -151,6 +151,11 @@ drops numbers that can't be right, such as add-ons, packed files and counts that
 "Size unknown". Each run also looks up 200 stored models that were never checked. `lib/hardware.ts` has the list of computers
 and the memory estimates. The visitor's choice stays in their browser, and `/trending?fits=<computer>` lists the models that fit.
 
+## Compare
+
+`/compare?m=<slug>,<slug>` puts up to three models side by side. The address holds the whole comparison, so it can be shared.
+Only the plain `/compare` page can be indexed.
+
 ## Badges
 
 `/badge/<slug>` draws a README badge with an item's current place or growth. Model and repo pages have the code to copy under
