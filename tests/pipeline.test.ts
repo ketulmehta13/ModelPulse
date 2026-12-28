@@ -5,9 +5,11 @@ import { github } from "@/ingest/adapters/github";
 import { huggingfaceModels } from "@/ingest/adapters/huggingface-models";
 import { huggingfacePapers } from "@/ingest/adapters/huggingface-papers";
 import { runPipeline } from "@/ingest/pipeline";
+import { fillSizes } from "@/ingest/size";
 import type { Adapter } from "@/ingest/types";
 import { DAY_MS, type ItemType } from "@/lib/constants";
 import { connectDb, disconnectDb } from "@/lib/db";
+import { HttpError } from "@/lib/http";
 import { ensureIndexes, IngestRun, Item, MetricSnapshot } from "@/lib/models";
 import { repo } from "./fixtures/github";
 import { labelled, unlabelled } from "./fixtures/hf-models";
@@ -141,6 +143,38 @@ describe("runPipeline", () => {
   it("flags a source whose items are all malformed", async () => {
     const { reports } = await runPipeline([returning({}, {})], day(0));
     expect(reports[0]).toMatchObject({ rejected: 2, error: "Every item was rejected" });
+  });
+});
+
+describe("model sizes", () => {
+  const safetensors = { parameters: { BF16: 29_776_626_688 } };
+  const params = async () => (await Item.findOne().lean())?.params;
+
+  it("saves a size, and keeps it when the source stops giving one", async () => {
+    await runPipeline([returning({ ...labelled, safetensors })], day(0));
+    expect(await params()).toBe(29_776_626_688);
+    await runPipeline([returning(labelled)], day(1));
+    expect(await params()).toBe(29_776_626_688);
+  });
+
+  it("looks up a stored model once, also when it has no size or is gone", async () => {
+    const load = vi.fn(async (id: string): Promise<unknown> => ({ id, tags: [], safetensors }));
+    await runPipeline([returning(labelled)], day(0));
+    expect(await fillSizes(load)).toEqual({ checked: 1, sized: 1 });
+    expect(await params()).toBe(29_776_626_688);
+
+    await Item.updateOne({}, { $unset: { params: 1 } });
+    load.mockRejectedValueOnce(new HttpError(404, "https://huggingface.co/x"));
+    expect(await fillSizes(load)).toEqual({ checked: 1, sized: 0 });
+    expect(await params()).toBeNull();
+    expect(await fillSizes(load)).toEqual({ checked: 0, sized: 0 });
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks again next time when the source is down", async () => {
+    await runPipeline([returning(labelled)], day(0));
+    await expect(fillSizes(async () => { throw new HttpError(503, "https://huggingface.co/x"); })).rejects.toThrow("503");
+    expect(await params()).toBeUndefined();
   });
 });
 

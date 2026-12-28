@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getJson, huggingfaceHeaders } from "../../lib/http";
+import { parameterCount, SIZE_FIELDS, sizeSchema } from "../size";
 import { excerpt } from "../text";
 import type { Adapter } from "../types";
 
@@ -7,6 +8,8 @@ import type { Adapter } from "../types";
 const API = "https://huggingface.co/api/models";
 const LIMIT = 100;
 const FEEDS = ["trendingScore", "createdAt"] as const;
+// Sizes come only by naming every field.
+const FIELDS = ["author", "likes", "downloads", "pipeline_tag", "createdAt", "private"].map((name) => `expand[]=${name}`).join("&");
 
 const modelSchema = z.object({
   id: z.string().regex(/^[\w.-]+(\/[\w.-]+)?$/),
@@ -36,7 +39,7 @@ export const huggingfaceModels: Adapter = {
   async collect() {
     const pages = await Promise.all(
       FEEDS.map(async (sort) => z.array(z.unknown()).parse(
-        await getJson(`${API}?sort=${sort}&limit=${LIMIT}&full=true`, huggingfaceHeaders()),
+        await getJson(`${API}?sort=${sort}&limit=${LIMIT}&${FIELDS}&${SIZE_FIELDS}`, huggingfaceHeaders()),
       )),
     );
     return pages.flat();
@@ -64,6 +67,7 @@ export const huggingfaceModels: Adapter = {
       tags: [...new Set(model.tags.filter((tag) => !tag.includes(":")))].slice(0, 50),
       license,
       pipelineTag: model.pipeline_tag,
+      params: parameterCount(sizeSchema.parse(raw)),
       metrics: { likes: model.likes, downloads: model.downloads },
       arxivIds: [...new Set(model.tags.flatMap((tag) => ARXIV_TAG.exec(tag)?.[1] ?? []))],
       publishedAt: new Date(model.createdAt),

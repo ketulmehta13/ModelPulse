@@ -5,6 +5,7 @@ import { AI_TAGS, ITEM_TYPES } from "@/lib/constants";
 import { tagLabel, TYPE_INFO } from "@/lib/display";
 import { first, parseFilters, withFilters, type SearchParams } from "@/lib/filters";
 import { breadcrumbs, pageMetadata } from "@/lib/seo";
+import { FitsField, FitsMine } from "../components/can-i-run-it";
 import { ItemList } from "../components/item-list";
 import { JsonLd } from "../components/json-ld";
 import { SearchBox } from "../components/search-box";
@@ -41,8 +42,8 @@ export default async function TrendingPage({ searchParams }: Props) {
       <p className="mt-2 mb-6 text-muted-foreground">{filters.sort ? "The latest models, papers and repos, newest first." : "Ranked by recent growth, not total size."}</p>
 
       {/* A plain form: filters live in the URL and work without JavaScript. */}
-      <form key={`filters ${address}`} action="/trending" className={`${panel} mb-6 grid grid-cols-2 items-end gap-3 p-4 sm:grid-cols-5`}>
-        <div className="col-span-2 sm:col-span-5">
+      <form key={`filters ${address}`} action="/trending" className={`${panel} mb-6 grid grid-cols-2 items-end gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6`}>
+        <div className="col-span-full">
           <label htmlFor="q" className={label}>Search</label>
           <SearchBox id="q" defaultValue={filters.q} placeholder="Name, topic or author" />
         </div>
@@ -77,17 +78,22 @@ export default async function TrendingPage({ searchParams }: Props) {
           </select>
         </div>
         <div>
+          <label htmlFor="fits" className={label}>Runs on</label>
+          <FitsField id="fits" defaultValue={filters.fits} />
+        </div>
+        <div>
           <label htmlFor="sort" className={label}>Sort by</label>
           <select id="sort" name="sort" defaultValue={filters.sort ?? ""} className={field}>
             <option value="">Trending</option>
             <option value="new">Newest</option>
           </select>
         </div>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
+        <label className="col-span-full flex min-h-11 items-center gap-2 text-sm sm:col-span-1 lg:col-span-2">
           <input type="checkbox" name="open" value="1" defaultChecked={Boolean(filters.open)} className="size-4 accent-primary" />
           Open weights only
         </label>
-        <div className="col-span-2 flex gap-3 sm:col-span-4 sm:justify-end">
+        <div className="col-span-full flex flex-wrap gap-3 sm:col-span-2 sm:justify-end lg:col-span-4">
+          <FitsMine filters={filters} />
           {filtered && <Link href="/trending" className={secondaryButton}>Clear</Link>}
           <button className={primaryButton}>Apply filters</button>
         </div>
@@ -97,7 +103,7 @@ export default async function TrendingPage({ searchParams }: Props) {
         <ItemList key={address} firstPage={page} filters={filters} path="/trending" />
       ) : (
         <p className={`${panel} p-6 text-center text-muted-foreground`}>
-          {filtered ? "Nothing matches these filters. Try removing one." : "Nothing here yet. Check back after the next update."}
+          {filtered ? filters.fits && filters.type && filters.type !== "model" ? "“Runs on” works for models only. Set the type to Models." : "Nothing matches these filters. Try removing one." : "Nothing here yet. Check back after the next update."}
         </p>
       )}
     </div>

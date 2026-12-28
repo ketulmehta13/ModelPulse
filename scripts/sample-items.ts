@@ -20,13 +20,15 @@ export interface SampleItem {
   ageDays: number;
   license?: string;
   pipelineTag?: string;
+  /** Billions of parameters. Left out for a model of unknown size. */
+  billions?: number;
   /** Key of the paper this model or repo belongs to. */
   paper?: string;
   /** Left without an AI summary, to exercise the noindex path. */
   pending?: boolean;
 }
 
-type Extra = Partial<Pick<SampleItem, "license" | "pipelineTag" | "paper" | "pending">>;
+type Extra = Partial<Pick<SampleItem, "license" | "pipelineTag" | "billions" | "paper" | "pending">>;
 const make =
   (type: ItemType) =>
   (key: string, owner: string, name: string, description: string, aiTags: AiTag[], level: Level,
@@ -50,13 +52,13 @@ export const sampleItems: SampleItem[] = [
   paper("p-data", "Yuki Tan, Clara Moss", "An Open Multilingual Dataset of Public Documents", "A cleaned and documented collection of public documents in many languages.", ["dataset"], "beginner", [64, 0.3, 20]),
   paper("p-small", "Anton Weiss, Fatima Zahid", "Teaching Small Models to Check Their Work", "Small language models improve when trained to verify an answer before giving it.", ["small-model", "llm"], "intermediate", [31, 1, 1], { pending: true }),
 
-  model("m-router", "sample-northlight", "Router-8B-Instruct", "An instruction-tuned text model with a routing layer for long inputs.", ["llm", "open-weights"], "intermediate", [184000, 0.8, 4], { license: "apache-2.0", pipelineTag: "text-generation", paper: "p-sparse" }),
-  model("m-router-s", "sample-northlight", "Router-1B", "The small version of Router, sized for laptops.", ["llm", "small-model", "open-weights"], "beginner", [96000, 0.7, 4], { license: "apache-2.0", pipelineTag: "text-generation", paper: "p-sparse" }),
-  model("m-ask", "sample-kitelab", "AskFirst-7B", "A tool-using assistant that asks before acting on unclear requests.", ["agents", "llm", "open-weights"], "intermediate", [41000, 0.95, 2], { license: "mit", pipelineTag: "text-generation", paper: "p-agent" }),
+  model("m-router", "sample-northlight", "Router-8B-Instruct", "An instruction-tuned text model with a routing layer for long inputs.", ["llm", "open-weights"], "intermediate", [184000, 0.8, 4], { license: "apache-2.0", pipelineTag: "text-generation", paper: "p-sparse", billions: 8 }),
+  model("m-router-s", "sample-northlight", "Router-1B", "The small version of Router, sized for laptops.", ["llm", "small-model", "open-weights"], "beginner", [96000, 0.7, 4], { license: "apache-2.0", pipelineTag: "text-generation", paper: "p-sparse", billions: 1 }),
+  model("m-ask", "sample-kitelab", "AskFirst-70B", "A tool-using assistant that asks before acting on unclear requests.", ["agents", "llm", "open-weights"], "intermediate", [41000, 0.95, 2], { license: "mit", pipelineTag: "text-generation", paper: "p-agent", billions: 70 }),
   model("m-image", "sample-paintbox", "Fewstep-XL", "Text-to-image model tuned to work in a handful of steps.", ["diffusion", "vision", "open-weights"], "intermediate", [152000, 0.4, 11], { license: "openrail", pipelineTag: "text-to-image", paper: "p-diff" }),
   model("m-embed", "sample-kitelab", "Compact-Embed-v2", "Sentence embeddings for search and retrieval on modest hardware.", ["rag", "small-model", "open-weights"], "beginner", [420000, 0.2, 28], { license: "apache-2.0", pipelineTag: "feature-extraction", paper: "p-rag" }),
   model("m-speech", "sample-voxfield", "Stream-ASR-Base", "Live speech recognition with low delay.", ["audio", "open-weights"], "intermediate", [38000, 0.5, 9], { license: "cc-by-4.0", pipelineTag: "automatic-speech-recognition", paper: "p-speech" }),
-  model("m-chart", "sample-lumen", "ChartReader-3B", "Answers questions about charts and tables in images.", ["multimodal", "vision", "small-model"], "beginner", [27000, 1, 2], { license: "mit", pipelineTag: "image-text-to-text" }),
+  model("m-chart", "sample-lumen", "ChartReader-3B", "Answers questions about charts and tables in images.", ["multimodal", "vision", "small-model"], "beginner", [27000, 1, 2], { license: "mit", pipelineTag: "image-text-to-text", billions: 3 }),
   model("m-guard", "sample-harbor", "Guard-Mini", "A small classifier that flags unsafe prompts and replies.", ["safety", "small-model"], "beginner", [73000, 0.3, 18], { license: "apache-2.0", pipelineTag: "text-classification" }),
   model("m-voice", "sample-voxfield", "Narrate-TTS", "Natural text-to-speech with adjustable pace.", ["audio"], "beginner", [59000, 0.6, 7], { license: "cc-by-nc-4.0", pipelineTag: "text-to-speech" }),
   model("m-new", "sample-lumen", "Lumen-Vision-Preview", "Preview of an image understanding model.", ["vision", "multimodal"], "intermediate", [1800, 1, 1], { license: "other", pipelineTag: "image-text-to-text", pending: true }),

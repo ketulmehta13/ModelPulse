@@ -4,6 +4,7 @@ import { AI_TAGS, DAY_MS, ITEM_TYPES, type AiTag, type ItemType } from "./consta
 import { connectDb } from "./db";
 import { formatOwners } from "./display";
 import { windowStart, type Filters } from "./filters";
+import { findComputer, largestModel } from "./hardware";
 import { Digest, Item, MetricSnapshot, type ItemData } from "./models";
 import { MAIN_METRIC } from "./scoring";
 import { weekOf } from "./week";
@@ -83,6 +84,8 @@ export async function listItems(filters: Filters, cursor?: string, limit = PAGE_
   if (filters.open) conditions.push({ aiTags: "open-weights" });
   if (filters.license) conditions.push({ license: filters.license });
   if (filters.window) conditions.push({ publishedAt: { $gte: windowStart(filters.window, new Date()) } });
+  const computer = findComputer(filters.fits);
+  if (computer) conditions.push({ type: "model", params: { $gt: 0, $lte: largestModel(computer) } });
   if (filters.q) conditions.push(await searchFilter(filters.q));
 
   const newest = filters.sort === "new";

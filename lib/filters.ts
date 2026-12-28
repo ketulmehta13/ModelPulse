@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AI_TAGS, DAY_MS, ITEM_TYPES } from "./constants";
+import { findComputer } from "./hardware";
 
 export const WINDOWS = { "24h": 1, "7d": 7, "30d": 30 } as const;
 export type Window = keyof typeof WINDOWS;
@@ -12,6 +13,8 @@ const filterSchema = z.object({
   license: z.string().regex(/^[\w.+-]{1,60}$/).optional().catch(undefined),
   open: z.literal("1").optional().catch(undefined),
   window: z.enum(["24h", "7d", "30d"]).optional().catch(undefined),
+  /** Only models that a computer from lib/hardware.ts can run. */
+  fits: z.string().refine((id) => Boolean(findComputer(id))).optional().catch(undefined),
   // Trending first unless this is set.
   sort: z.literal("new").optional().catch(undefined),
 });

@@ -73,6 +73,7 @@ export function buildSample(now = new Date()) {
       aiTags: s.pending ? [] : s.aiTags,
       license: s.license,
       pipelineTag: s.pipelineTag,
+      params: s.billions && s.billions * 1e9,
       metrics: metricsAt(s, 0),
       trend: { score, delta24h, delta7d },
       ai: sampleAi(s, now),

@@ -17,6 +17,8 @@ export interface NormalizedItem {
   tags: string[];
   license?: string;
   pipelineTag?: string;
+  /** Models only: the number of parameters, when it is known. */
+  params?: number;
   /** Only the metrics this source knows about. */
   metrics: Partial<Record<Metric, number>>;
   arxivIds: string[];

@@ -178,3 +178,31 @@ test("an owner can copy a working badge", async ({ page }) => {
   expect(await fitsTheScreen(page)).toBe(true);
   expect((await page.request.get("/badge/nope")).status()).toBe(404);
 });
+
+test("a visitor sees which models their computer can run", async ({ page }) => {
+  await page.goto("/trending?q=Router-8B");
+  await page.getByRole("link", { name: "Router-8B-Instruct" }).click();
+  const panel = page.getByRole("region", { name: "Can I run it?" });
+  await expect(panel.getByRole("row", { name: /Full version.*18 GB/ })).toBeVisible();
+  await panel.getByLabel("Your graphics card or computer").selectOption("rtx-4060");
+  await expect(panel.getByText("Yes, it can run the 4-bit version.")).toBeVisible();
+  await expect(panel.getByRole("row", { name: /Full version.*Too big/ })).toBeVisible();
+  expect(await fitsTheScreen(page)).toBe(true);
+
+  // The choice is remembered, and leads to everything that fits.
+  await page.reload();
+  await expect(panel.getByText("Yes, it can run the 4-bit version.")).toBeVisible();
+  await panel.getByRole("link", { name: "See all models that fit" }).click();
+  await expect(page).toHaveURL(/fits=rtx-4060/);
+  await expect(page.getByLabel("Runs on")).toHaveValue("rtx-4060");
+  await expect(page.locator("main h3")).toHaveCount(3);
+  expect(await fitsTheScreen(page)).toBe(true);
+
+  await page.getByRole("link", { name: "Clear" }).click();
+  await page.getByRole("link", { name: "Fits my computer" }).click();
+  await expect(page.locator("main h3")).toHaveCount(3);
+
+  await page.goto("/trending?q=Fewstep-XL");
+  await page.getByRole("link", { name: "Fewstep-XL" }).click();
+  await expect(panel.getByText(/Size unknown/)).toBeVisible();
+});

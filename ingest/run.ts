@@ -11,6 +11,7 @@ import { adapters } from "./adapters";
 import { saveDigest } from "./digest";
 import { enrichItems } from "./enrich";
 import { runPipeline } from "./pipeline";
+import { fillSizes } from "./size";
 import type { Adapter } from "./types";
 
 const SUMMARIES = "summaries";
@@ -22,6 +23,15 @@ async function collect(chosen: Adapter[]): Promise<boolean> {
   console.table(reports);
   console.log(format(totals));
   return !reports.some((report) => report.error);
+}
+
+/** Sizes are a bonus: without one, a page says so, and the next run tries again. */
+async function addSizes() {
+  try {
+    console.log(`model sizes: ${format(await fillSizes())}`);
+  } catch (error) {
+    console.warn(`could not look up model sizes: ${(error as Error).message}`);
+  }
 }
 
 /** Returns false if something needs fixing. Reaching a limit is fine. */
@@ -66,6 +76,7 @@ async function main() {
   await connectDb();
   await ensureIndexes();
   const collected = chosen.length === 0 || (await collect(chosen));
+  if (chosen.some((adapter) => adapter.source === "huggingface")) await addSizes();
   const summarised = (only && only !== SUMMARIES) || (await summarise());
   console.log(`weekly digest: ${await saveDigest(new Date())} items`);
   await refreshSite();

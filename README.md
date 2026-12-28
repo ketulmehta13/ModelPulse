@@ -144,6 +144,13 @@ The bookmark on a card stores the item's id in the visitor's browser (`localStor
 about visitors is kept in the database. `/saved` loads the current cards for those ids. "Copy my list link" puts the ids after the `#`
 of the address, which opens the list on another device.
 
+## Can I run it?
+
+Ingest stores how many parameters a model has (`params`), read from the file details Hugging Face publishes. `ingest/size.ts`
+drops numbers that can't be right, such as add-ons, packed files and counts that contradict the name; those pages say
+"Size unknown". Each run also looks up 200 stored models that were never checked. `lib/hardware.ts` has the list of computers
+and the memory estimates. The visitor's choice stays in their browser, and `/trending?fits=<computer>` lists the models that fit.
+
 ## Badges
 
 `/badge/<slug>` draws a README badge with an item's current place or growth. Model and repo pages have the code to copy under

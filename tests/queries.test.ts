@@ -9,6 +9,7 @@ import { ensureIndexes, Item, MetricSnapshot } from "@/lib/models";
 import { getBadge, getCards, getHistory, getHome, getIndexableItems, getItem, getRelated, getTagCounts, listItems, suggestItems } from "@/lib/queries";
 import { parseIds, savedLink } from "@/lib/saved";
 import { isIndexable } from "@/lib/visibility";
+import { COMPUTERS, findComputer } from "@/lib/hardware";
 import { topicsFor } from "@/lib/topics";
 import { buildSample } from "@/scripts/build-sample";
 
@@ -47,8 +48,18 @@ describe("listItems", () => {
     const open = await listItems({ open: "1" });
     expect(open.items.every((i) => i.tags.includes("open-weights"))).toBe(true);
     const recent = await titles({ type: "model", window: "7d" });
-    expect(recent).toContain("AskFirst-7B");
+    expect(recent).toContain("AskFirst-70B");
     expect(recent).not.toContain("Compact-Embed-v2");
+  });
+  it("lists only models of a known size that fit a computer", async () => {
+    expect(await titles({ fits: "rtx-4060" })).toEqual(expect.arrayContaining(["Router-8B-Instruct", "Router-1B", "ChartReader-3B"]));
+    expect(await titles({ fits: "rtx-4060" })).toHaveLength(3);
+    expect(await titles({ fits: "gpu-48" })).toContain("AskFirst-70B");
+    expect(await titles({ fits: "gpu-4", tag: "llm" })).toEqual(["Router-1B"]);
+    expect(await titles({ fits: "rtx-4060", type: "repo" })).toEqual([]);
+    // An unknown computer is ignored, like every other odd value.
+    expect(parseFilters({ fits: "toaster" })).toEqual({});
+    expect(COMPUTERS.flatMap((group) => group.items).every(({ id }) => findComputer(id)?.id === id)).toBe(true);
   });
   it("searches parts of names, descriptions and owners, and survives odd input", async () => {
     expect((await titles({ q: "rout" })).sort()).toEqual(["Router-1B", "Router-8B-Instruct", "Sparse Routing for Long-Context Language Models", "router"]);
@@ -69,9 +80,9 @@ describe("listItems", () => {
     const dates = seen.map((i) => i.publishedAt);
     expect(dates).toEqual([...dates].sort().reverse());
 
-    await Item.updateOne({ title: "AskFirst-7B" }, { "metrics.likes": 0 });
-    expect(await titles({ sort: "new", type: "model" })).not.toContain("AskFirst-7B");
-    expect(await titles({ type: "model" })).toContain("AskFirst-7B");
+    await Item.updateOne({ title: "AskFirst-70B" }, { "metrics.likes": 0 });
+    expect(await titles({ sort: "new", type: "model" })).not.toContain("AskFirst-70B");
+    expect(await titles({ type: "model" })).toContain("AskFirst-70B");
   });
   it("ignores a broken cursor", async () => {
     expect((await listItems({}, "nonsense", 3)).items).toHaveLength(3);

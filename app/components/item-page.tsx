@@ -11,6 +11,7 @@ import { siteUrl } from "@/lib/site";
 import { isIndexable } from "@/lib/visibility";
 import { chip, pageTitle, panel, primaryButton, sectionTitle, textLink } from "../ui";
 import { TagList, TypeBadge } from "./badges";
+import { CanIRunIt } from "./can-i-run-it";
 import { GetBadge } from "./get-badge";
 import { GrowthChart } from "./growth-chart";
 import { GuideLink } from "./guide-link";
@@ -124,6 +125,8 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
         )}
         <TagList tags={[...item.aiTags]} className="mt-4" />
       </section>
+
+      {type === "model" && <CanIRunIt params={item.params} />}
 
       <section aria-label="Popularity" className="mt-6">
         <dl className="grid grid-cols-2 gap-3 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">

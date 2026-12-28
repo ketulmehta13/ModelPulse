@@ -33,6 +33,8 @@ const itemSchema = new Schema(
     aiTags: { type: [{ type: String, enum: AI_TAGS }], default: [] },
     license: { type: String },
     pipelineTag: { type: String },
+    // Models only: number of parameters. Null once checked without finding a usable number.
+    params: { type: Number },
     metrics: {
       likes: { type: Number, default: 0, min: 0 },
       downloads: { type: Number, default: 0, min: 0 },

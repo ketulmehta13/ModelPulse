@@ -36,7 +36,7 @@ export async function saveItems(items: NormalizedItem[], now: Date): Promise<{ i
 
   const result = await Item.bulkWrite(
     items.map((item) => {
-      const { source, sourceId, metrics, publishedAt, ...rest } = item;
+      const { source, sourceId, metrics, publishedAt, params, ...rest } = item;
       delete rest.githubRepo;
       // Once the AI has chosen tags, keep them.
       const aiTags = stored.get(itemKey(item))?.ai ? [] : topicsFor(item);
@@ -48,6 +48,7 @@ export async function saveItems(items: NormalizedItem[], now: Date): Promise<{ i
           update: {
             $set: {
               ...Object.fromEntries(details),
+              ...(params && { params }),
               ...Object.fromEntries(Object.entries(metrics).map(([name, value]) => [`metrics.${name}`, value])),
               lastSeenAt: now,
             },

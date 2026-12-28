@@ -25,6 +25,11 @@ const SHAPES = {
     <path d="m16 6-4-4-4 4" />
     <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
   </>,
+  check: <path d="M20 6 9 17l-5-5" />,
+  x: <>
+    <path d="M18 6 6 18" />
+    <path d="m6 6 12 12" />
+  </>,
   pause: <>
     <rect x="14" y="3" width="5" height="18" rx="1" />
     <rect x="5" y="3" width="5" height="18" rx="1" />
