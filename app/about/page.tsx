@@ -38,7 +38,7 @@ const PRINCIPLES: { icon: IconName; name: string; text: string }[] = [
   { icon: "link", name: "Source first", text: "Every item links straight to its original paper, model page or repo." },
   { icon: "trendingUp", name: "Momentum, not hype", text: "Rankings come from real growth in stars, likes and upvotes, never from paid placement." },
   { icon: "bookOpen", name: "Plain English", text: "Short summaries anyone can read, with the original always one click away." },
-  { icon: "shieldCheck", name: "No accounts, no tracking", text: "Browse everything without signing up. We don't collect personal data." },
+  { icon: "shieldCheck", name: "No accounts, no ads", text: "Browse everything without signing up. We only count visits, anonymously and without cookies." },
 ];
 
 const STEPS = [
