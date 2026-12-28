@@ -162,3 +162,19 @@ test("an item can be shared from its page", async ({ page }) => {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(path);
   expect(await fitsTheScreen(page)).toBe(true);
 });
+
+test("an owner can copy a working badge", async ({ page }) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  await page.locator("main h3 a").first().click();
+  await page.getByText("Is this your model? Get a badge").click();
+  const image = page.getByAltText("Preview of the badge");
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(100);
+  await page.getByRole("button", { name: "Copy code" }).click();
+  await expect(page.getByRole("button", { name: "Code copied" })).toBeVisible();
+  const code = await page.evaluate(() => navigator.clipboard.readText());
+  expect(code).toContain(`${await image.getAttribute("src")})](`);
+  expect(code).toContain(new URL(page.url()).pathname);
+  expect(await fitsTheScreen(page)).toBe(true);
+  expect((await page.request.get("/badge/nope")).status()).toBe(404);
+});

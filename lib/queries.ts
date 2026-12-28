@@ -1,4 +1,5 @@
 import { Types, type QueryFilter } from "mongoose";
+import type { BadgeData } from "./badge";
 import { AI_TAGS, DAY_MS, ITEM_TYPES, type AiTag, type ItemType } from "./constants";
 import { connectDb } from "./db";
 import { formatOwners } from "./display";
@@ -176,6 +177,20 @@ export async function getCards(ids: string[]): Promise<CardData[]> {
   const found = (await Item.find({ _id: { $in: ids }, status: { $ne: "hidden" } }).select(CARD_FIELDS).lean()) as StoredItem[];
   const cards = new Map(found.map((item) => [String(item._id), toCard(item)]));
   return ids.flatMap((id) => cards.get(id) ?? []);
+}
+
+/** An item's place among trending items of its type, in the order of the lists, with its growth. */
+export async function getBadge(slug: string): Promise<BadgeData | null> {
+  await connectDb();
+  const item = (await Item.findOne({ slug, status: { $ne: "hidden" } }).select(`${CARD_FIELDS} status`).lean()) as StoredItem | null;
+  if (!item) return null;
+  const { type, metric, delta7d } = toCard(item);
+  if (item.status !== "active") return { type, metric, delta7d };
+  const score = item.trend?.score ?? 0;
+  const ahead = await Item.countDocuments({
+    type, status: "active", $or: [{ "trend.score": { $gt: score } }, { "trend.score": score, _id: { $gt: item._id } }],
+  });
+  return { type, metric, delta7d, rank: ahead + 1 };
 }
 
 const SITEMAP_LIMIT = 50_000;

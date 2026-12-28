@@ -1,11 +1,12 @@
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { badgeMarkdown, badgeSvg, badgeText } from "@/lib/badge";
 import { axis } from "@/lib/chart";
 import { connectDb, disconnectDb } from "@/lib/db";
 import { timeAgo } from "@/lib/display";
 import { parseFilters, withFilters } from "@/lib/filters";
 import { ensureIndexes, Item, MetricSnapshot } from "@/lib/models";
-import { getCards, getHistory, getHome, getIndexableItems, getItem, getRelated, getTagCounts, listItems, suggestItems } from "@/lib/queries";
+import { getBadge, getCards, getHistory, getHome, getIndexableItems, getItem, getRelated, getTagCounts, listItems, suggestItems } from "@/lib/queries";
 import { parseIds, savedLink } from "@/lib/saved";
 import { isIndexable } from "@/lib/visibility";
 import { topicsFor } from "@/lib/topics";
@@ -105,6 +106,32 @@ describe("saved items", () => {
     expect(parseIds(`${a},nonsense,,${b},${a}`)).toEqual([a, b]);
     for (const bad of [null, {}, 5, "", [{ $ne: 1 }, 7]]) expect(parseIds(bad)).toEqual([]);
     expect(parseIds(new URL(savedLink("https://example.com", [b, a])).hash.slice(1))).toEqual([b, a]);
+  });
+});
+
+describe("badges", () => {
+  it("ranks an item by its place in the list of its type", async () => {
+    const { items } = await listItems({ type: "repo" });
+    const ranks = await Promise.all(items.map(async (i) => (await getBadge(i.slug))?.rank));
+    expect(ranks).toEqual(items.map((_, i) => i + 1));
+  });
+  it("gives stale items no rank, and hidden or unknown ones no badge", async () => {
+    const { slug } = (await listItems({ type: "repo" })).items[0]!;
+    await Item.updateOne({ slug }, { status: "stale" });
+    expect(await getBadge(slug)).toMatchObject({ type: "repo", metric: expect.any(Number) });
+    expect((await getBadge(slug))?.rank).toBeUndefined();
+    await Item.updateOne({ slug }, { status: "hidden" });
+    expect(await getBadge(slug)).toBeNull();
+    await Item.updateOne({ slug }, { status: "active" });
+    expect(await getBadge("nope")).toBeNull();
+  });
+  it("shows the rank in the top 100, then growth, then the total", () => {
+    const item = { type: "repo", rank: 4, delta7d: 1234, metric: 5000 } as const;
+    expect(badgeText(item)).toBe("#4 trending repo");
+    expect(badgeText({ ...item, rank: 101 })).toBe("+1.2K stars this week");
+    expect(badgeText({ ...item, delta7d: 0 })).toBe("5K stars");
+    expect(badgeSvg(badgeText(item))).toContain('aria-label="ModelPulse: #4 trending repo"');
+    expect(badgeMarkdown({ type: "repo", slug: "a-b" })).toMatch(/^\[!\[.+\]\(http.+\/badge\/a-b\)\]\(http.+\/repos\/a-b\)$/);
   });
 });
 

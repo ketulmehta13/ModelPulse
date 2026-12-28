@@ -144,6 +144,11 @@ The bookmark on a card stores the item's id in the visitor's browser (`localStor
 about visitors is kept in the database. `/saved` loads the current cards for those ids. "Copy my list link" puts the ids after the `#`
 of the address, which opens the list on another device.
 
+## Badges
+
+`/badge/<slug>` draws a README badge with an item's current place or growth. Model and repo pages have the code to copy under
+"Get a badge". Badges are cached for an hour.
+
 ## Search engines
 
 - Only the production site can be indexed (`VERCEL_ENV=production`). Previews and local builds send `noindex`.

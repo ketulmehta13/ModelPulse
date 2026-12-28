@@ -11,6 +11,7 @@ import { siteUrl } from "@/lib/site";
 import { isIndexable } from "@/lib/visibility";
 import { chip, pageTitle, panel, primaryButton, sectionTitle, textLink } from "../ui";
 import { TagList, TypeBadge } from "./badges";
+import { GetBadge } from "./get-badge";
 import { GrowthChart } from "./growth-chart";
 import { GuideLink } from "./guide-link";
 import { ItemGrid } from "./item-card";
@@ -157,6 +158,9 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
           <a href={item.url} target="_blank" rel="noopener" className={`${textLink} mt-1 inline-block py-3 text-sm`}>Read on arXiv</a>
         </details>
       )}
+
+      {/* Papers have no README of their own. */}
+      {type !== "paper" && <GetBadge type={type} slug={item.slug} />}
 
       {related.linked.length > 0 && (
         <section className="mt-10">
