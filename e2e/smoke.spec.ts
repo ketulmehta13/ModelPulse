@@ -249,6 +249,14 @@ test("a returning visitor sees what is new", async ({ page }) => {
   await expect(page.locator("main h3")).toHaveCount(3);
   expect(await fitsTheScreen(page)).toBe(true);
 
+  // On the smallest phones too, where the page cuts off whatever is too wide instead of scrolling.
+  await page.setViewportSize({ width: 320, height: 700 });
+  await cameHoursAgo(60);
+  await expect(label.first()).toBeVisible();
+  const tooWide = await page.locator("main li:has(h3), main section[aria-labelledby] li").evaluateAll(
+    (cards) => cards.filter((card) => card.getBoundingClientRect().right > innerWidth - 15).length);
+  expect(tooWide).toBe(0);
+
   await cameHoursAgo(1);
   await expect(news.getByRole("heading")).toHaveText("Nothing new since your last visit");
   expect(errors).toEqual([]);

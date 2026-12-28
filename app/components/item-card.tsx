@@ -13,8 +13,15 @@ function ItemCard({ item }: { item: CardData }) {
       <div className="flex items-center justify-between gap-3">
         <TypeBadge type={item.type} />
         <span className="ml-auto text-xs text-muted-foreground">
-          {formatCompact(item.metric)} {metricWord(item.type, item.metric)}
-          {item.delta7d > 0 && <span title="Growth in the last 7 days"> · +{formatCompact(item.delta7d)} this week</span>}
+          {/* When all of it came this week, one number says it. */}
+          {item.delta7d > 0 && item.delta7d === item.metric ? (
+            <>+{formatCompact(item.metric)} {metricWord(item.type, item.metric)} this week</>
+          ) : (
+            <>
+              {formatCompact(item.metric)} {metricWord(item.type, item.metric)}
+              {item.delta7d > 0 && <span title="Growth in the last 7 days"> · +{formatCompact(item.delta7d)} this week</span>}
+            </>
+          )}
         </span>
         <SaveButton id={item.id} title={item.title} />
       </div>
@@ -24,20 +31,20 @@ function ItemCard({ item }: { item: CardData }) {
           {item.title}
         </Link>
       </h3>
-      <p className="mt-1 flex gap-1.5 text-xs text-muted-foreground">
+      <p className="mt-2 flex gap-1.5 text-xs text-muted-foreground">
         {item.owners.length > 0 && <><span className="truncate">{formatOwners(item.owners)}</span><span aria-hidden="true">·</span></>}
         <TimeAgo date={item.publishedAt} />
         <NewToYou foundAt={item.foundAt} />
       </p>
-      <p className="mt-2 mb-4 line-clamp-3 text-sm break-words text-muted-foreground">{item.text}</p>
-      <TagList tags={item.tags} className="relative mt-auto w-fit" />
+      <p className="mt-3 mb-5 line-clamp-2 text-sm break-words text-muted-foreground">{item.text}</p>
+      <TagList tags={item.tags} max={3} className="relative mt-auto w-fit" />
     </li>
   );
 }
 
 export function ItemGrid({ items }: { items: CardData[] }) {
   return (
-    <ul className="reveal grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="reveal grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((item) => <ItemCard key={item.id} item={item} />)}
     </ul>
   );
