@@ -11,11 +11,11 @@ export const cachedTagCounts = unstable_cache(getTagCounts, ["tag-counts"], HOUR
 const cachedFirstPage = unstable_cache((filters: Filters) => listItems(filters), ["first-page"], HOUR);
 
 /**
- * The first page of a list comes from the cache. Searches, licenses, computers and later pages have
+ * The first page of a list comes from the cache. Searches, licenses, computers, visits and later pages have
  * endless variations that are rarely repeated, so those always ask the database.
  */
 export function listPage(filters: Filters, cursor?: string): Promise<CardPage> {
-  if (cursor || filters.q || filters.license || filters.fits) return listItems(filters, cursor);
+  if (cursor || filters.q || filters.license || filters.fits || filters.since) return listItems(filters, cursor);
   // One key for the same filters, whatever their order in the address.
   const { type, tag, open, window, sort } = filters;
   return cachedFirstPage({ type, tag, open, window, sort });

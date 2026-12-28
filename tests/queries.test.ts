@@ -7,8 +7,9 @@ import { connectDb, disconnectDb } from "@/lib/db";
 import { timeAgo } from "@/lib/display";
 import { parseFilters, withFilters } from "@/lib/filters";
 import { ensureIndexes, Item, MetricSnapshot } from "@/lib/models";
-import { getBadge, getCards, getCompared, getHistory, getHome, getIndexableItems, getItem, getRelated, getTagCounts, listItems, suggestItems } from "@/lib/queries";
+import { getBadge, getCards, getCompared, getHistory, getHome, getIndexableItems, getItem, getNews, getRelated, getTagCounts, listItems, suggestItems } from "@/lib/queries";
 import { parseIds, savedLink } from "@/lib/saved";
+import { nextVisit, parseVisit, VISIT_GAP_MS, visitText } from "@/lib/visit";
 import { isIndexable } from "@/lib/visibility";
 import { COMPUTERS, findComputer } from "@/lib/hardware";
 import { topicsFor } from "@/lib/topics";
@@ -102,6 +103,52 @@ describe("suggestItems", () => {
   it("keeps to the limit and survives odd input", async () => {
     expect(await suggested("a", 5)).toHaveLength(5);
     for (const q of ['"', "(.*", "\\", "$where", "zzzz", "]-["]) expect(await suggested(q)).toEqual([]);
+  });
+});
+
+describe("news since a visit", () => {
+  const HOUR = 3_600_000;
+
+  it("counts exactly what the list shows, without hidden, unnoticed or older items", async () => {
+    const since = String(Date.now() - 60 * HOUR);
+    const list = (await listItems({ since })).items;
+    const news = await getNews(since, []);
+    expect(list.length).toBeGreaterThan(3);
+    expect(news.counts.reduce((sum, { count }) => sum + count, 0)).toBe(list.length);
+    expect(news.top).toEqual(list.slice(0, 3));
+    expect(news.saved).toBeUndefined();
+    expect(list.every((item) => Date.parse(item.foundAt) > Number(since))).toBe(true);
+
+    const model = list.find((item) => item.type === "model")!;
+    const total = async () => (await getNews(since, [])).counts.reduce((sum, { count }) => sum + count, 0);
+    const before = (await Item.findById(model.id).select("metrics.likes").lean())!.metrics!.likes;
+    await Item.updateOne({ _id: model.id }, { "metrics.likes": 1 });
+    expect(await total()).toBe(list.length - 1);
+    await Item.updateOne({ _id: model.id }, { "metrics.likes": before, status: "hidden" });
+    expect(await total()).toBe(list.length - 1);
+    await Item.updateOne({ _id: model.id }, { status: "active" });
+
+    expect(await getNews(String(Date.now()), [])).toMatchObject({ counts: [{ count: 0 }, { count: 0 }, { count: 0 }], top: [] });
+  });
+  it("names the saved item that grew most", async () => {
+    const cards = (await listItems({}, undefined, 24)).items;
+    const best = Math.max(...cards.map((card) => card.delta7d));
+    expect((await getNews(String(Date.now()), cards.map((card) => card.id))).saved?.delta7d).toBe(best);
+  });
+  it("starts a new visit only after a break", () => {
+    const start = 1_766_000_000_000;
+    const first = nextVisit(null, start);
+    expect(first).toEqual({ latest: start });
+    const reading = nextVisit(first, start + VISIT_GAP_MS - 1);
+    expect(reading.previous).toBeUndefined();
+    const back = nextVisit(reading, start + 5 * HOUR);
+    expect(back.previous).toBe(reading.latest);
+    expect(nextVisit(back, start + 5 * HOUR + 1000).previous).toBe(reading.latest);
+    // A clock that was set back does not start one.
+    expect(nextVisit(back, start).previous).toBe(reading.latest);
+    for (const visit of [first, back]) expect(parseVisit(visitText(visit))).toEqual(visit);
+    for (const bad of ["", "nonsense", "1,2", ","]) expect(parseVisit(bad)).toBeNull();
+    for (const since of ["abc", "-5", "12", "9".repeat(20)]) expect(parseFilters({ since })).toEqual({});
   });
 });
 

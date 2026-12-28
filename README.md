@@ -144,6 +144,12 @@ The bookmark on a card stores the item's id in the visitor's browser (`localStor
 about visitors is kept in the database. `/saved` loads the current cards for those ids. "Copy my list link" puts the ids after the `#`
 of the address, which opens the list on another device.
 
+## New since your last visit
+
+The browser remembers when it was last here (`localStorage`); a visit ends after 30 minutes away. On the next visit the home page
+asks for what ingest found since then, and cards found since then say "New to you". `/trending?since=<milliseconds>` lists all of it.
+As in the newest lists, models need at least 3 likes. Nothing about the visitor is stored on the server.
+
 ## Can I run it?
 
 Ingest stores how many parameters a model has (`params`), read from the file details Hugging Face publishes. `ingest/size.ts`

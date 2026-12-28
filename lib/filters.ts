@@ -15,6 +15,8 @@ const filterSchema = z.object({
   window: z.enum(["24h", "7d", "30d"]).optional().catch(undefined),
   /** Only models that a computer from lib/hardware.ts can run. */
   fits: z.string().refine((id) => Boolean(findComputer(id))).optional().catch(undefined),
+  /** Only items found after this time, in milliseconds. */
+  since: z.string().regex(/^\d{12,13}$/).optional().catch(undefined),
   // Trending first unless this is set.
   sort: z.literal("new").optional().catch(undefined),
 });

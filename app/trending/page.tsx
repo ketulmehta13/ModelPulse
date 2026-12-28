@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cachedLicenses, listPage } from "@/lib/cached";
 import { AI_TAGS, ITEM_TYPES } from "@/lib/constants";
-import { tagLabel, TYPE_INFO } from "@/lib/display";
+import { formatDate, tagLabel, TYPE_INFO } from "@/lib/display";
 import { first, parseFilters, withFilters, type SearchParams } from "@/lib/filters";
 import { breadcrumbs, pageMetadata } from "@/lib/seo";
 import { FitsField, FitsMine } from "../components/can-i-run-it";
@@ -38,11 +38,12 @@ export default async function TrendingPage({ searchParams }: Props) {
   return (
     <div className="py-8 sm:py-10">
       <JsonLd data={breadcrumbs(["Trending", "/trending"])} />
-      <h1 className={pageTitle}>{filters.q ? <>Results for “{filters.q}”</> : filters.sort ? "Newest" : "Trending"}</h1>
-      <p className="mt-2 mb-6 text-muted-foreground">{filters.sort ? "The latest models, papers and repos, newest first." : "Ranked by recent growth, not total size."}</p>
+      <h1 className={pageTitle}>{filters.q ? <>Results for “{filters.q}”</> : filters.since ? "New on ModelPulse" : filters.sort ? "Newest" : "Trending"}</h1>
+      <p className="mt-2 mb-6 text-muted-foreground">{filters.since ? `Found since ${formatDate(Number(filters.since))}, ${filters.sort ? "newest" : "fastest-growing"} first.` : filters.sort ? "The latest models, papers and repos, newest first." : "Ranked by recent growth, not total size."}</p>
 
       {/* A plain form: filters live in the URL and work without JavaScript. */}
       <form key={`filters ${address}`} action="/trending" className={`${panel} mb-6 grid grid-cols-2 items-end gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6`}>
+        {filters.since && <input type="hidden" name="since" value={filters.since} />}
         <div className="col-span-full">
           <label htmlFor="q" className={label}>Search</label>
           <SearchBox id="q" defaultValue={filters.q} placeholder="Name, topic or author" />

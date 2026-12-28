@@ -3,6 +3,7 @@ import { formatCompact, formatOwners, itemPath, metricWord } from "@/lib/display
 import type { CardData } from "@/lib/queries";
 import { card } from "../ui";
 import { TagList, TypeBadge } from "./badges";
+import { NewToYou } from "./new-since";
 import { SaveButton } from "./save-button";
 import { TimeAgo } from "./time-ago";
 
@@ -26,6 +27,7 @@ function ItemCard({ item }: { item: CardData }) {
       <p className="mt-1 flex gap-1.5 text-xs text-muted-foreground">
         {item.owners.length > 0 && <><span className="truncate">{formatOwners(item.owners)}</span><span aria-hidden="true">·</span></>}
         <TimeAgo date={item.publishedAt} />
+        <NewToYou foundAt={item.foundAt} />
       </p>
       <p className="mt-2 mb-4 line-clamp-3 text-sm break-words text-muted-foreground">{item.text}</p>
       <TagList tags={item.tags} className="relative mt-auto w-fit" />

@@ -209,6 +209,51 @@ test("a visitor sees which models their computer can run", async ({ page }) => {
   await expect(panel.getByText(/Size unknown/)).toBeVisible();
 });
 
+test("a returning visitor sees what is new", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const news = page.getByRole("region", { name: /since your last visit/ });
+  const label = page.locator("main").getByText("New to you");
+  const cameHoursAgo = async (hours: number) => {
+    await page.evaluate((ago) => localStorage.setItem("visit", `,${Date.now() - ago}`), hours * 3_600_000);
+    await page.goto("/");
+  };
+
+  // Nothing extra on a first visit, nor on the next page of it.
+  await page.goto("/");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("visit"))).toMatch(/^,\d{13}$/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Trending models today" })).toBeVisible();
+  await expect(news).toHaveCount(0);
+  await expect(label).toHaveCount(0);
+
+  await page.locator("main h3 a", { hasText: "Router-8B-Instruct" }).locator("xpath=ancestor::li").getByRole("button", { name: /^Save / }).click();
+  await cameHoursAgo(60);
+  await expect(news.getByRole("heading")).toHaveText("6 new since your last visit");
+  await expect(news).toContainText("3 models · 2 papers · 1 repo");
+  await expect(news).toContainText("2 days ago");
+  await expect(news.getByRole("link", { name: "Router-8B-Instruct" })).toBeVisible();
+  await expect(label.first()).toBeVisible();
+  expect(await fitsTheScreen(page)).toBe(true);
+
+  // Still there after looking at one, and the full list has the same number.
+  await news.getByRole("listitem").first().getByRole("link").click();
+  await expect(page).toHaveURL(/\/(models|papers|repos)\/.+/);
+  await page.goBack();
+  await news.getByRole("link", { name: "See all 6" }).click();
+  await expect(page).toHaveURL(/\/trending\?since=\d{13}$/);
+  await expect(page.locator("main h3")).toHaveCount(6);
+  await expect(label).toHaveCount(6);
+  await page.getByLabel("Type").selectOption("model");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.locator("main h3")).toHaveCount(3);
+  expect(await fitsTheScreen(page)).toBe(true);
+
+  await cameHoursAgo(1);
+  await expect(news.getByRole("heading")).toHaveText("Nothing new since your last visit");
+  expect(errors).toEqual([]);
+});
+
 test("models can be compared side by side", async ({ page }) => {
   await page.goto("/trending?q=Router-8B");
   await page.getByRole("link", { name: "Router-8B-Instruct" }).click();

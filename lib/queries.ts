@@ -12,9 +12,9 @@ import { weekOf } from "./week";
 export const PAGE_SIZE = 24;
 const BY_TREND = { "trend.score": -1, _id: -1 } as const;
 const BY_DATE = { publishedAt: -1, _id: -1 } as const;
-/** Kept out of the newest lists: many fresh uploads are tests that nobody has noticed. */
+/** Kept out of the newest lists and out of what is new since a visit: many fresh uploads are tests that nobody has noticed. */
 const NOTICED: QueryFilter<ItemData> = { $or: [{ type: { $ne: "model" } }, { "metrics.likes": { $gte: 3 } }] };
-const CARD_FIELDS = "type title slug orgOrAuthors description aiTags metrics trend ai.summary publishedAt";
+const CARD_FIELDS = "type title slug orgOrAuthors description aiTags metrics trend ai.summary publishedAt firstSeenAt";
 
 /** Everything a card needs, in plain values that can be sent to the browser. */
 export interface CardData {
@@ -29,6 +29,8 @@ export interface CardData {
   delta7d: number;
   /** ISO date. */
   publishedAt: string;
+  /** ISO date: when ModelPulse found it. */
+  foundAt: string;
 }
 export interface CardPage {
   items: CardData[];
@@ -49,6 +51,7 @@ function toCard(item: StoredItem): CardData {
     metric: item.metrics?.[MAIN_METRIC[item.type]] ?? 0,
     delta7d: item.trend?.delta7d ?? 0,
     publishedAt: item.publishedAt.toISOString(),
+    foundAt: item.firstSeenAt.toISOString(),
   };
 }
 
@@ -73,6 +76,8 @@ async function searchFilter(q: string): Promise<QueryFilter<ItemData>> {
   return { $or: [{ _id: { $in: textMatches.map((item) => item._id) } }, { $and: partial }] };
 }
 
+const foundSince = (since: string): QueryFilter<ItemData> => ({ firstSeenAt: { $gt: new Date(Number(since)) } });
+
 const CURSOR = { trend: /^(\d{1,3}(?:\.\d{1,2})?)_([a-f\d]{24})$/, date: /^(\d{12,13})_([a-f\d]{24})$/ };
 
 /** One page of items, by trending score or newest first. The cursor is the last item's score or time, and its id. */
@@ -89,7 +94,8 @@ export async function listItems(filters: Filters, cursor?: string, limit = PAGE_
   if (filters.q) conditions.push(await searchFilter(filters.q));
 
   const newest = filters.sort === "new";
-  if (newest) conditions.push(NOTICED);
+  if (filters.since) conditions.push(foundSince(filters.since));
+  if (newest || filters.since) conditions.push(NOTICED);
   const after = CURSOR[newest ? "date" : "trend"].exec(cursor ?? "");
   if (after) {
     const _id = { $lt: new Types.ObjectId(after[2]) };
@@ -121,6 +127,26 @@ export async function suggestItems(q: string, { type, limit = 8 }: { type?: Item
   return [...unique.values()].slice(0, limit).map(({ id, type, title, slug, metric, owners }) => ({
     id, type, title, slug, metric, owner: formatOwners(owners),
   }));
+}
+
+export interface News {
+  counts: { type: ItemType; count: number }[];
+  /** The first of the list that `/trending?since=` shows. */
+  top: CardData[];
+  /** The saved item that grew most this week, if any did. */
+  saved?: CardData;
+}
+
+/** What a returning visitor missed. The counts match `/trending?since=`. */
+export async function getNews(since: string, savedIds: string[]): Promise<News> {
+  await connectDb();
+  const [counts, { items }, saved] = await Promise.all([
+    Promise.all(ITEM_TYPES.map(async (type) => ({ type, count: await Item.countDocuments({ $and: [{ type, status: "active" }, foundSince(since), NOTICED] }) }))),
+    listItems({ since }, undefined, 3),
+    savedIds.length ? getCards(savedIds) : [],
+  ]);
+  const [best] = saved.filter((card) => card.delta7d > 0).sort((a, b) => b.delta7d - a.delta7d);
+  return { counts, top: items, saved: best };
 }
 
 export async function getHome() {

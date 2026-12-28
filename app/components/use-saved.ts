@@ -10,7 +10,7 @@ const listeners = new Set<() => void>();
 let text = "";
 let ids = NONE;
 
-function read(): string[] {
+export function readSaved(): string[] {
   let stored = text;
   try {
     stored = localStorage.getItem(KEY) ?? "";
@@ -44,6 +44,6 @@ function subscribe(listener: () => void) {
   };
 }
 
-export const useSaved = () => useSyncExternalStore(subscribe, read, () => NONE);
-export const addSaved = (added: string[]) => write([...new Set([...added, ...read()])]);
-export const removeSaved = (removed: string[]) => write(read().filter((id) => !removed.includes(id)));
+export const useSaved = () => useSyncExternalStore(subscribe, readSaved, () => NONE);
+export const addSaved = (added: string[]) => write([...new Set([...added, ...readSaved()])]);
+export const removeSaved = (removed: string[]) => write(readSaved().filter((id) => !removed.includes(id)));

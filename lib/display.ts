@@ -24,13 +24,13 @@ const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", y
 
 export const formatCompact = (value: number) => compact.format(value);
 export const formatNumber = (value: number) => full.format(value);
-export const formatDate = (date: Date | string) => day.format(new Date(date));
+export const formatDate = (date: Date | string | number) => day.format(new Date(date));
 
 const HOUR_MS = DAY_MS / 24;
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "always" });
 
 /** "just now", "5 minutes ago", "3 hours ago", "2 days ago", and the date itself after 30 days. */
-export function timeAgo(date: Date | string, now: number): string {
+export function timeAgo(date: Date | string | number, now: number): string {
   const age = now - new Date(date).getTime();
   if (age < 60_000) return "just now";
   if (age < HOUR_MS) return relative.format(-Math.floor(age / 60_000), "minute");

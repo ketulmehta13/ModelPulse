@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 import { isLive, siteUrl } from "@/lib/site";
 import { SavedLink } from "./components/save-button";
+import { VisitTracker } from "./components/use-visit";
 import { Footer } from "./footer";
 import { Nav } from "./nav";
 import { ThemeToggle } from "./theme-toggle";
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <main className={`${container} pb-16`}>{children}</main>
         </div>
         <Footer />
+        <VisitTracker />
         <Analytics />
       </body>
     </html>

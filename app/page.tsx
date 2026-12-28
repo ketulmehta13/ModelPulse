@@ -5,6 +5,7 @@ import { getHome } from "@/lib/queries";
 import { pageMetadata, website } from "@/lib/seo";
 import { ItemGrid } from "./components/item-card";
 import { JsonLd } from "./components/json-ld";
+import { NewSince } from "./components/new-since";
 import { PulseLine } from "./components/pulse-line";
 import { SearchForm } from "./components/search-form";
 import { Ticker } from "./components/ticker";
@@ -55,6 +56,7 @@ export default async function Home() {
       </section>
 
       {justLanded.length > 0 && <Ticker items={justLanded} />}
+      <NewSince />
 
       {top.map(({ type, items }) => (
         <section key={type} className="mb-12">

@@ -13,7 +13,7 @@ const everyMinute = (update: () => void) => {
 const currentMinute = () => Math.floor(Date.now() / MINUTE) * MINUTE;
 
 /** The visitor's clock, or null on the server and until the page is ready. */
-const useNow = () => useSyncExternalStore<number | null>(everyMinute, currentMinute, () => null);
+export const useNow = () => useSyncExternalStore<number | null>(everyMinute, currentMinute, () => null);
 
 /**
  * "3 hours ago", kept up to date. Pages are cached, so the server can't know the age:

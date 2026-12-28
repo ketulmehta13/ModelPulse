@@ -73,6 +73,7 @@ itemSchema.index({ type: 1, "trend.score": -1, _id: -1 });
 itemSchema.index({ "trend.score": -1, _id: -1 });
 itemSchema.index({ aiTags: 1, "trend.score": -1, _id: -1 });
 itemSchema.index({ publishedAt: -1 });
+itemSchema.index({ firstSeenAt: -1 });
 
 export type ItemData = InferSchemaType<typeof itemSchema>;
 export type ItemDoc = HydratedDocument<ItemData>;
