@@ -9,6 +9,7 @@ import { NewSince } from "./components/new-since";
 import { PulseLine } from "./components/pulse-line";
 import { SearchForm } from "./components/search-form";
 import { Ticker } from "./components/ticker";
+import { YourTopics } from "./components/your-topics";
 import { chip, sectionTitle, textLink } from "./ui";
 
 // Ingest refreshes the page when it finishes; this is the fallback.
@@ -57,6 +58,7 @@ export default async function Home() {
 
       {justLanded.length > 0 && <Ticker items={justLanded} />}
       <NewSince />
+      <YourTopics used={tags.map(({ tag }) => tag)} />
 
       {top.map(({ type, items }) => (
         <section key={type} className="mb-12">

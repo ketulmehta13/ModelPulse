@@ -3,7 +3,7 @@ import Link from "next/link";
 import { cachedLicenses, listPage } from "@/lib/cached";
 import { AI_TAGS, ITEM_TYPES } from "@/lib/constants";
 import { formatDate, tagLabel, TYPE_INFO } from "@/lib/display";
-import { first, parseFilters, withFilters, type SearchParams } from "@/lib/filters";
+import { first, parseFilters, parseTopics, withFilters, type SearchParams } from "@/lib/filters";
 import { breadcrumbs, pageMetadata } from "@/lib/seo";
 import { FitsField, FitsMine } from "../components/can-i-run-it";
 import { ItemList } from "../components/item-list";
@@ -30,6 +30,7 @@ export default async function TrendingPage({ searchParams }: Props) {
   const filters = parseFilters(params);
   const cursor = first(params.cursor);
   const [page, licenses] = await Promise.all([listPage(filters, cursor), cachedLicenses()]);
+  const topicNames = parseTopics(filters.topics ?? "").map(tagLabel).join(", ");
   const filtered = Object.values(filters).some(Boolean);
   // Keep a license from the URL selectable even if it is too rare for the list.
   const licenseOptions = [...new Set([...licenses, ...(filters.license ? [filters.license] : [])])];
@@ -38,11 +39,12 @@ export default async function TrendingPage({ searchParams }: Props) {
   return (
     <div className="py-8 sm:py-10">
       <JsonLd data={breadcrumbs(["Trending", "/trending"])} />
-      <h1 className={pageTitle}>{filters.q ? <>Results for “{filters.q}”</> : filters.since ? "New on ModelPulse" : filters.sort ? "Newest" : "Trending"}</h1>
-      <p className="mt-2 mb-6 text-muted-foreground">{filters.since ? `Found since ${formatDate(Number(filters.since))}, ${filters.sort ? "newest" : "fastest-growing"} first.` : filters.sort ? "The latest models, papers and repos, newest first." : "Ranked by recent growth, not total size."}</p>
+      <h1 className={pageTitle}>{filters.q ? <>Results for “{filters.q}”</> : filters.since ? "New on ModelPulse" : filters.topics ? "Your topics" : filters.sort ? "Newest" : "Trending"}</h1>
+      <p className="mt-2 mb-6 text-muted-foreground">{filters.since ? `Found since ${formatDate(Number(filters.since))}, ${filters.sort ? "newest" : "fastest-growing"} first.` : filters.topics ? `${filters.sort ? "Newest" : "Trending"} in ${topicNames}.` : filters.sort ? "The latest models, papers and repos, newest first." : "Ranked by recent growth, not total size."}</p>
 
       {/* A plain form: filters live in the URL and work without JavaScript. */}
       <form key={`filters ${address}`} action="/trending" className={`${panel} mb-6 grid grid-cols-2 items-end gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6`}>
+        {filters.topics && <input type="hidden" name="topics" value={filters.topics} />}
         {filters.since && <input type="hidden" name="since" value={filters.since} />}
         <div className="col-span-full">
           <label htmlFor="q" className={label}>Search</label>

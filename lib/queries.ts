@@ -3,7 +3,7 @@ import type { BadgeData } from "./badge";
 import { AI_TAGS, DAY_MS, ITEM_TYPES, type AiTag, type ItemType, type Level } from "./constants";
 import { connectDb } from "./db";
 import { formatOwners } from "./display";
-import { windowStart, type Filters } from "./filters";
+import { parseTopics, windowStart, type Filters } from "./filters";
 import { findComputer, largestModel } from "./hardware";
 import { Digest, Item, MetricSnapshot, type ItemData } from "./models";
 import { MAIN_METRIC } from "./scoring";
@@ -76,6 +76,7 @@ async function searchFilter(q: string): Promise<QueryFilter<ItemData>> {
   return { $or: [{ _id: { $in: textMatches.map((item) => item._id) } }, { $and: partial }] };
 }
 
+const inTopics = (topics: string): QueryFilter<ItemData> => ({ aiTags: { $in: parseTopics(topics) } });
 const foundSince = (since: string): QueryFilter<ItemData> => ({ firstSeenAt: { $gt: new Date(Number(since)) } });
 
 const CURSOR = { trend: /^(\d{1,3}(?:\.\d{1,2})?)_([a-f\d]{24})$/, date: /^(\d{12,13})_([a-f\d]{24})$/ };
@@ -86,6 +87,7 @@ export async function listItems(filters: Filters, cursor?: string, limit = PAGE_
   const conditions: QueryFilter<ItemData>[] = [{ status: "active" }];
   if (filters.type) conditions.push({ type: filters.type });
   if (filters.tag) conditions.push({ aiTags: filters.tag });
+  if (filters.topics) conditions.push(inTopics(filters.topics));
   if (filters.open) conditions.push({ aiTags: "open-weights" });
   if (filters.license) conditions.push({ license: filters.license });
   if (filters.window) conditions.push({ publishedAt: { $gte: windowStart(filters.window, new Date()) } });
@@ -131,6 +133,8 @@ export async function suggestItems(q: string, { type, limit = 8 }: { type?: Item
 
 export interface News {
   counts: { type: ItemType; count: number }[];
+  /** How many are in the topics the visitor follows. */
+  inTopics: number;
   /** The first of the list that `/trending?since=` shows. */
   top: CardData[];
   /** The saved item that grew most this week, if any did. */
@@ -138,15 +142,17 @@ export interface News {
 }
 
 /** What a returning visitor missed. The counts match `/trending?since=`. */
-export async function getNews(since: string, savedIds: string[]): Promise<News> {
+export async function getNews(since: string, savedIds: string[], topics?: string): Promise<News> {
   await connectDb();
-  const [counts, { items }, saved] = await Promise.all([
-    Promise.all(ITEM_TYPES.map(async (type) => ({ type, count: await Item.countDocuments({ $and: [{ type, status: "active" }, foundSince(since), NOTICED] }) }))),
+  const found = (filter: QueryFilter<ItemData>) => Item.countDocuments({ $and: [{ status: "active" }, foundSince(since), NOTICED, filter] });
+  const [counts, { items }, saved, followed] = await Promise.all([
+    Promise.all(ITEM_TYPES.map(async (type) => ({ type, count: await found({ type }) }))),
     listItems({ since }, undefined, 3),
     savedIds.length ? getCards(savedIds) : [],
+    topics ? found(inTopics(topics)) : 0,
   ]);
   const [best] = saved.filter((card) => card.delta7d > 0).sort((a, b) => b.delta7d - a.delta7d);
-  return { counts, top: items, saved: best };
+  return { counts, inTopics: followed, top: items, saved: best };
 }
 
 export async function getHome() {

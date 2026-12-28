@@ -150,6 +150,11 @@ The browser remembers when it was last here (`localStorage`); a visit ends after
 asks for what ingest found since then, and cards found since then say "New to you". `/trending?since=<milliseconds>` lists all of it.
 As in the newest lists, models need at least 3 likes. Nothing about the visitor is stored on the server.
 
+## Follow topics
+
+Visitors pick topics on the home page or press "Follow" on a tag page. The choice stays in the browser (`localStorage`). The home page
+then shows a "For you" section, and `/trending?topics=agents,vision` lists everything with any of those tags.
+
 ## Can I run it?
 
 Ingest stores how many parameters a model has (`params`), read from the file details Hugging Face publishes. `ingest/size.ts`

@@ -195,6 +195,7 @@ body {
 @supports (appearance: base-select) {
   select, ::picker(select) { appearance: base-select; }
   select { cursor: pointer; align-items: center; }
+  @media (max-width: 359px) { select { padding-inline: 8px; } }
   select::picker-icon { content: ""; width: 8px; height: 8px; margin: -4px 4px 0 auto; border: solid var(--muted-foreground); border-width: 0 2px 2px 0; rotate: 45deg; flex-shrink: 0; }
   ::picker(select) {
     position-area: block-end span-inline-end;

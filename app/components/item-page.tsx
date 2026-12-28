@@ -136,7 +136,8 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
       {type === "model" && <CanIRunIt params={item.params} />}
 
       <section aria-label="Popularity" className="mt-6">
-        <dl className="grid grid-cols-2 gap-3 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
+        {/* On phones an odd number of boxes would leave a gap, so the first one gets a full row. */}
+        <dl className="grid grid-cols-2 gap-3 max-sm:[&>:first-child:nth-last-child(odd)]:col-span-2 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
           {stats.map(([label, value]) => <Stat key={label} label={label} value={value} />)}
         </dl>
         <div className={`${panel} mt-3 p-5`}>

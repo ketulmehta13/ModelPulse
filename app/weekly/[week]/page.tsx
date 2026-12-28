@@ -46,7 +46,7 @@ function Entry({ entry, rank, type }: { entry: DigestEntry; rank: number; type: 
           {entry.owners.length > 0 && <>{formatOwners(entry.owners)} · </>}
           +{formatCompact(entry.growth)} {TYPE_INFO[type].metric.toLowerCase()} in 7 days
         </p>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">{entry.text}</p>
+        <p className="mt-2 line-clamp-3 max-w-3xl text-sm leading-relaxed text-muted-foreground sm:line-clamp-none">{entry.text}</p>
         <TagList tags={entry.tags} className="mt-3" />
       </div>
     </li>

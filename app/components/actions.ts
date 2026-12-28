@@ -14,7 +14,13 @@ export async function loadSavedItems(ids: unknown): Promise<CardData[]> {
 }
 
 /** What was found since a time in milliseconds, or null for anything else. */
-export async function loadNews(since: unknown, savedIds: unknown): Promise<News | null> {
-  const filters = parseFilters({ since });
-  return filters.since ? getNews(filters.since, parseIds(savedIds).slice(0, SAVED_BATCH)) : null;
+export async function loadNews(since: unknown, savedIds: unknown, topics: unknown): Promise<News | null> {
+  const filters = parseFilters({ since, topics });
+  return filters.since ? getNews(filters.since, parseIds(savedIds).slice(0, SAVED_BATCH), filters.topics) : null;
+}
+
+/** What is trending in the topics a visitor follows. */
+export async function loadForYou(followed: unknown): Promise<CardData[]> {
+  const { topics } = parseFilters({ topics: followed });
+  return topics ? (await listItems({ topics }, undefined, 6)).items : [];
 }

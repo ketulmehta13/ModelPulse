@@ -12,7 +12,7 @@ function ItemCard({ item }: { item: CardData }) {
     <li className={`${card} relative flex flex-col p-5`}>
       <div className="flex items-center justify-between gap-3">
         <TypeBadge type={item.type} />
-        <span className="ml-auto text-xs text-muted-foreground">
+        <span className="ml-auto text-right text-xs text-muted-foreground">
           {/* When all of it came this week, one number says it. */}
           {item.delta7d > 0 && item.delta7d === item.metric ? (
             <>+{formatCompact(item.metric)} {metricWord(item.type, item.metric)} this week</>

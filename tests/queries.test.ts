@@ -86,6 +86,15 @@ describe("listItems", () => {
     expect(await titles({ sort: "new", type: "model" })).not.toContain("AskFirst-70B");
     expect(await titles({ type: "model" })).toContain("AskFirst-70B");
   });
+  it("lists items in any of the followed topics", async () => {
+    const { items } = await listItems(parseFilters({ topics: "rag,robotics" }));
+    expect(items.length).toBeGreaterThan(3);
+    expect(items.every((i) => i.tags.includes("rag") || i.tags.includes("robotics"))).toBe(true);
+    expect((await listItems(parseFilters({ topics: "rag,robotics", tag: "robotics" }))).items.every((i) => i.tags.includes("robotics"))).toBe(true);
+    // The same topics always read the same, and unknown ones are ignored.
+    expect(parseFilters({ topics: "vision,agents,nope,vision,$ne" })).toEqual({ topics: "vision,agents" });
+    for (const topics of ["", "nope", ","]) expect(Object.values(parseFilters({ topics })).some(Boolean)).toBe(false);
+  });
   it("ignores a broken cursor", async () => {
     expect((await listItems({}, "nonsense", 3)).items).toHaveLength(3);
   });
@@ -117,6 +126,10 @@ describe("news since a visit", () => {
     expect(news.counts.reduce((sum, { count }) => sum + count, 0)).toBe(list.length);
     expect(news.top).toEqual(list.slice(0, 3));
     expect(news.saved).toBeUndefined();
+    expect(news.inTopics).toBe(0);
+    const vision = await getNews(since, [], "vision,agents");
+    expect(vision.inTopics).toBe(list.filter((item) => item.tags.includes("vision") || item.tags.includes("agents")).length);
+    expect(vision.inTopics).toBeGreaterThan(0);
     expect(list.every((item) => Date.parse(item.foundAt) > Number(since))).toBe(true);
 
     const model = list.find((item) => item.type === "model")!;

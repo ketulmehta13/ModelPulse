@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { listPage } from "@/lib/cached";
 import { comparePath, MAX_COMPARED, parseCompared, standout } from "@/lib/compare";
-import { formatNumber, formatOwners, itemPath, TYPE_INFO } from "@/lib/display";
+import { formatDate, formatNumber, formatOwners, itemPath, TYPE_INFO } from "@/lib/display";
 import type { SearchParams } from "@/lib/filters";
 import { formatGb, memoryNeeded, VERSIONS } from "@/lib/hardware";
 import { getCompared, type ComparedModel } from "@/lib/queries";
@@ -71,7 +71,7 @@ function CompareTable({ models }: { models: ComparedModel[] }) {
             <th role="columnheader" scope="col" key={model.slug} className="flex items-start gap-3 py-1.5 text-left font-normal lg:table-cell lg:border-l lg:border-border lg:p-5 lg:align-top">
               <div className="flex w-full items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <Link href={itemPath({ type: "model", slug: model.slug })} className="block text-lg leading-snug font-semibold break-words hover:underline">
+                  <Link href={itemPath({ type: "model", slug: model.slug })} className="-my-2.5 block py-2.5 text-lg leading-snug font-semibold break-words hover:underline">
                     {model.title}
                   </Link>
                   {model.owners.length > 0 && <span className="text-sm text-muted-foreground">By {formatOwners(model.owners)}</span>}
@@ -102,7 +102,7 @@ function CompareTable({ models }: { models: ComparedModel[] }) {
 }
 
 function Published({ date }: { date: string }) {
-  return <><time dateTime={date}>{new Date(date).toLocaleDateString("en", { dateStyle: "medium", timeZone: "UTC" })}</time><AgeNote date={date} /></>;
+  return <><time dateTime={date}>{formatDate(date)}</time><AgeNote date={date} /></>;
 }
 
 export default async function ComparePage({ searchParams }: Props) {

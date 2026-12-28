@@ -262,6 +262,56 @@ test("a returning visitor sees what is new", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("a visitor follows topics", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const forYou = page.getByRole("region", { name: "For you" });
+  const inTopics = (names: string[]) => expect.poll(() => forYou.getByRole("list", { name: "Tags" }).evaluateAll(
+    (lists, names) => lists.length > 0 && lists.every((list) => names.some((name) => list.textContent!.includes(name))), names)).toBe(true);
+
+  await page.goto("/");
+  await expect(forYou).toHaveCount(0);
+  await page.getByRole("button", { name: "Choose your topics" }).click();
+  const picker = page.getByRole("region", { name: "Your topics" });
+  await picker.getByRole("button", { name: "Robotics" }).click();
+  await inTopics(["Robotics"]);
+  await picker.getByRole("button", { name: "Audio" }).click();
+  await expect(forYou.locator("h3")).toHaveCount(6);
+  await inTopics(["Robotics", "Audio"]);
+  await picker.getByRole("button", { name: "Done" }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(forYou).toContainText("Trending in Audio, Robotics.");
+  expect(await fitsTheScreen(page)).toBe(true);
+
+  // Remembered, counted among the news, and the same on the topic's own page.
+  await page.evaluate(() => localStorage.setItem("visit", `,${Date.now() - 6.5 * 86_400_000}`));
+  await page.reload();
+  await expect(forYou.locator("h3")).toHaveCount(6);
+  const mine = page.getByRole("link", { name: /in your topics$/ }).first();
+  const count = parseInt((await mine.textContent())!);
+  await mine.click();
+  await expect(page).toHaveURL(/since=\d+&topics=audio%2Crobotics/);
+  await expect(page.locator("main h3")).toHaveCount(Math.min(count, 24));
+  await page.goto("/tag/audio");
+  await page.getByRole("button", { name: "Following Audio" }).click();
+  await expect(page.getByRole("button", { name: "Follow Audio" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await inTopics(["Robotics"]);
+  await forYou.getByRole("link", { name: "See all in your topics" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your topics");
+  await expect(page.getByText("Trending in Robotics.")).toBeVisible();
+  expect(await page.locator("main h3").count()).toBeGreaterThan(1);
+
+  await page.goto("/");
+  await forYou.getByRole("button", { name: "Edit your topics" }).click();
+  await picker.getByRole("button", { name: "Robotics", pressed: true }).click();
+  await expect(forYou).toHaveCount(0);
+  await picker.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("button", { name: "Choose your topics" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("models can be compared side by side", async ({ page }) => {
   await page.goto("/trending?q=Router-8B");
   await page.getByRole("link", { name: "Router-8B-Instruct" }).click();

@@ -20,10 +20,11 @@ it("caches first pages under one key per set of filters", async () => {
   expect(second).toBe(first);
 });
 
-it("never caches searches, licenses, computers, visits or later pages", async () => {
+it("never caches searches, licenses, computers, visits, topics or later pages", async () => {
   await listPage({ q: "qwen" });
   await listPage({ license: "mit" });
   await listPage({ fits: "rtx-4060" });
+  await listPage({ topics: "agents,vision" });
   await listPage({ since: "1766000000000" });
   await listPage({ type: "model" }, "12_abc");
   expect(fromCache).not.toHaveBeenCalled();

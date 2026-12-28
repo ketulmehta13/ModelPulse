@@ -10,6 +10,7 @@ import { GuideLink } from "@/app/components/guide-link";
 import { ItemList } from "@/app/components/item-list";
 import { JsonLd } from "@/app/components/json-ld";
 import { SortLinks } from "@/app/components/sort-links";
+import { FollowButton } from "@/app/components/your-topics";
 import { pageTitle } from "@/app/ui";
 
 type Props = { params: Promise<{ tag: string }>; searchParams: Promise<SearchParams> };
@@ -42,7 +43,10 @@ export default async function TagPage({ params, searchParams }: Props) {
   return (
     <div className="py-8 sm:py-10">
       <JsonLd data={breadcrumbs([tagLabel(tag), tagPath(tag)])} />
-      <h1 className={pageTitle}>{tagLabel(tag)}</h1>
+      <div className="flex items-start justify-between gap-4">
+        <h1 className={`${pageTitle} min-w-0`}>{tagLabel(tag)}</h1>
+        <FollowButton topic={tag} />
+      </div>
       <p className="mt-2 max-w-3xl">{TAG_EXPLAINED[tag]}</p>
       <p className="mt-2 mb-3 text-sm text-muted-foreground">Models, papers and repos with this tag, ranked by recent growth. <GuideLink /></p>
       <SortLinks path={tagPath(tag)} newest={Boolean(filters.sort)} />
