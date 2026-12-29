@@ -155,6 +155,12 @@ As in the newest lists, models need at least 3 likes. Nothing about the visitor 
 Visitors pick topics on the home page or press "Follow" on a tag page. The choice stays in the browser (`localStorage`). The home page
 then shows a "For you" section, and `/trending?topics=agents,vision` lists everything with any of those tags.
 
+## Papers with code
+
+Hugging Face Daily Papers names the GitHub repo of many papers. Ingest keeps it (`githubRepo`), cards show "Code", and the paper's
+page has a "Get the code" button. `/papers?code=1` and `/trending?code=1` list only those papers. A paper without the label may
+still have code: arXiv doesn't say.
+
 ## Can I run it?
 
 Ingest stores how many parameters a model has (`params`), read from the file details Hugging Face publishes. `ingest/size.ts`

@@ -37,7 +37,6 @@ export async function saveItems(items: NormalizedItem[], now: Date): Promise<{ i
   const result = await Item.bulkWrite(
     items.map((item) => {
       const { source, sourceId, metrics, publishedAt, params, ...rest } = item;
-      delete rest.githubRepo;
       // Once the AI has chosen tags, keep them.
       const aiTags = stored.get(itemKey(item))?.ai ? [] : topicsFor(item);
       // Leave out what this source doesn't know, so it can't erase what another one stored.

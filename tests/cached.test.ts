@@ -16,8 +16,12 @@ beforeEach(() => vi.clearAllMocks());
 it("caches first pages under one key per set of filters", async () => {
   await listPage({ sort: "new", type: "model" });
   await listPage({ type: "model", sort: "new", q: undefined });
-  const [first, second] = fromCache.mock.calls.map((call) => JSON.stringify(call));
+  await listPage({ type: "paper" });
+  await listPage({ type: "paper", code: "1" });
+  const [first, second, papers, withCode] = fromCache.mock.calls.map((call) => JSON.stringify(call));
   expect(second).toBe(first);
+  // Papers with code are a list of their own.
+  expect(papers).not.toBe(withCode);
 });
 
 it("never caches searches, licenses, computers, visits, topics or later pages", async () => {

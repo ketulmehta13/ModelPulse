@@ -2,7 +2,7 @@ import Link from "next/link";
 import { formatCompact, formatOwners, itemPath, metricWord } from "@/lib/display";
 import type { CardData } from "@/lib/queries";
 import { card } from "../ui";
-import { TagList, TypeBadge } from "./badges";
+import { CodeBadge, TagList, TypeBadge } from "./badges";
 import { NewToYou } from "./new-since";
 import { SaveButton } from "./save-button";
 import { TimeAgo } from "./time-ago";
@@ -37,7 +37,10 @@ function ItemCard({ item }: { item: CardData }) {
         <NewToYou foundAt={item.foundAt} />
       </p>
       <p className="mt-3 mb-5 line-clamp-2 text-sm break-words text-muted-foreground">{item.text}</p>
-      <TagList tags={item.tags} max={3} className="relative mt-auto w-fit" />
+      <div className="mt-auto flex flex-wrap items-end gap-2 lg:gap-1.5">
+        {item.code && <CodeBadge />}
+        <TagList tags={item.tags} max={item.code ? 2 : 3} className="relative" />
+      </div>
     </li>
   );
 }

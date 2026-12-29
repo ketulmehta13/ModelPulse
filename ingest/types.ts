@@ -22,7 +22,7 @@ export interface NormalizedItem {
   /** Only the metrics this source knows about. */
   metrics: Partial<Record<Metric, number>>;
   arxivIds: string[];
-  /** Papers only: "owner/name" of the code, used to link the two. Not stored. */
+  /** Papers only: "owner/name" of the code on GitHub. */
   githubRepo?: string;
   publishedAt: Date;
 }

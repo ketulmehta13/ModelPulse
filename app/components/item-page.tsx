@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { comparePath } from "@/lib/compare";
 import type { ItemType } from "@/lib/constants";
-import { formatDate, formatNumber, formatOwners, itemPath, tagLabel, TYPE_INFO } from "@/lib/display";
+import { codeUrl, formatDate, formatNumber, formatOwners, itemPath, tagLabel, TYPE_INFO } from "@/lib/display";
 import { LEVEL_EXPLAINED, METRIC_EXPLAINED, TAG_EXPLAINED, TYPE_EXPLAINED } from "@/lib/explain";
 import { getHistory, getItem, getRelated } from "@/lib/queries";
 import { breadcrumbs, itemDescription, itemJsonLd, itemTitle, pageMetadata } from "@/lib/seo";
@@ -103,6 +103,11 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
           <a href={item.url} target="_blank" rel="noopener" className={primaryButton}>
             {info.open}<span className="sr-only"> (opens in a new tab)</span>
           </a>
+          {item.githubRepo && (
+            <a href={codeUrl(item.githubRepo)} target="_blank" rel="noopener" className={`${secondaryButton} gap-2`}>
+              <Icon name="github" className="size-4.5" />Get the code<span className="sr-only"> (opens GitHub in a new tab)</span>
+            </a>
+          )}
           <SaveButton id={String(item._id)} title={item.title} wide />
           <ShareLink link={siteUrl(itemPath(item))} label="Share" share={{ title: item.title }} />
           {type === "model" && (

@@ -29,6 +29,8 @@ const itemSchema = new Schema(
     description: { type: String, default: "", maxlength: DESCRIPTION_MAX },
     // Papers only: shown collapsed on the paper page and used for the AI summary.
     abstract: { type: String },
+    // Papers only: "owner/name" of the code on GitHub, when the source names it.
+    githubRepo: { type: String },
     tags: { type: [String], default: [] },
     aiTags: { type: [{ type: String, enum: AI_TAGS }], default: [] },
     license: { type: String },

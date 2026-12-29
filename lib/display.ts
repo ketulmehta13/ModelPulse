@@ -10,6 +10,7 @@ export const TYPE_INFO: Record<ItemType, { label: string; plural: string; path: 
 export const metricWord = (type: ItemType, count: number) => TYPE_INFO[type].metric.toLowerCase().slice(0, count === 1 ? -1 : undefined);
 
 export const itemPath = (item: { type: ItemType; slug: string }) => `${TYPE_INFO[item.type].path}/${item.slug}`;
+export const codeUrl = (githubRepo: string) => `https://github.com/${githubRepo}`;
 export const tagPath = (tag: AiTag) => `/tag/${tag}`;
 
 export function tagLabel(tag: AiTag): string {

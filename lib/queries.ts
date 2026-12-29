@@ -14,7 +14,7 @@ const BY_TREND = { "trend.score": -1, _id: -1 } as const;
 const BY_DATE = { publishedAt: -1, _id: -1 } as const;
 /** Kept out of the newest lists and out of what is new since a visit: many fresh uploads are tests that nobody has noticed. */
 const NOTICED: QueryFilter<ItemData> = { $or: [{ type: { $ne: "model" } }, { "metrics.likes": { $gte: 3 } }] };
-const CARD_FIELDS = "type title slug orgOrAuthors description aiTags metrics trend ai.summary publishedAt firstSeenAt";
+const CARD_FIELDS = "type title slug orgOrAuthors description aiTags metrics trend ai.summary githubRepo publishedAt firstSeenAt";
 
 /** Everything a card needs, in plain values that can be sent to the browser. */
 export interface CardData {
@@ -27,6 +27,8 @@ export interface CardData {
   tags: AiTag[];
   metric: number;
   delta7d: number;
+  /** A paper with public code. */
+  code: boolean;
   /** ISO date. */
   publishedAt: string;
   /** ISO date: when ModelPulse found it. */
@@ -50,6 +52,7 @@ function toCard(item: StoredItem): CardData {
     tags: [...item.aiTags],
     metric: item.metrics?.[MAIN_METRIC[item.type]] ?? 0,
     delta7d: item.trend?.delta7d ?? 0,
+    code: Boolean(item.githubRepo),
     publishedAt: item.publishedAt.toISOString(),
     foundAt: item.firstSeenAt.toISOString(),
   };
@@ -89,6 +92,7 @@ export async function listItems(filters: Filters, cursor?: string, limit = PAGE_
   if (filters.tag) conditions.push({ aiTags: filters.tag });
   if (filters.topics) conditions.push(inTopics(filters.topics));
   if (filters.open) conditions.push({ aiTags: "open-weights" });
+  if (filters.code) conditions.push({ type: "paper", githubRepo: { $type: "string" } });
   if (filters.license) conditions.push({ license: filters.license });
   if (filters.window) conditions.push({ publishedAt: { $gte: windowStart(filters.window, new Date()) } });
   const computer = findComputer(filters.fits);

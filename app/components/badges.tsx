@@ -2,11 +2,21 @@ import Link from "next/link";
 import type { AiTag, ItemType } from "@/lib/constants";
 import { tagLabel, tagPath, TYPE_INFO } from "@/lib/display";
 import { chip, TYPE_BADGE } from "../ui";
+import { Icon } from "./icons";
 
 export function TypeBadge({ type }: { type: ItemType }) {
   return (
     <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${TYPE_BADGE[type]}`}>
       {TYPE_INFO[type].label}
+    </span>
+  );
+}
+
+/** Marks a paper whose code is public. */
+export function CodeBadge() {
+  return (
+    <span title="The code for this paper is on GitHub" className={`${chip} min-h-8 gap-1 font-medium text-tone-repo lg:min-h-0`}>
+      <Icon name="code" className="size-3" />Code
     </span>
   );
 }

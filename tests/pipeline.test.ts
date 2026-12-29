@@ -260,6 +260,10 @@ describe("paper code", () => {
     const [paper, code] = await Promise.all(["2612.37754", "xpchu/UniHDR"].map((sourceId) => Item.findOne({ sourceId }).orFail()));
     expect(paper!.links?.repoIds.map(String)).toEqual([String(code!._id)]);
     expect(code!.links?.paperId).toEqual(paper!._id);
+    expect(paper!.githubRepo).toBe("xpchu/UniHDR");
+    // arXiv doesn't know about code, and must not erase it.
+    await runPipeline([{ ...huggingfacePapers, collect: async () => [{ paper: { ...dailyPaper.paper, githubRepo: undefined } }] }], day(1));
+    expect((await Item.findOne({ sourceId: "2612.37754" }).orFail()).githubRepo).toBe("xpchu/UniHDR");
   });
 });
 

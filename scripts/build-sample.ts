@@ -55,6 +55,11 @@ export function buildSample(now = new Date()) {
     return { type: s.type, delta24h, delta7d, raw: rawScore({ delta24h, delta7d, publishedAt: daysAgo(s.ageDays), now }) };
   }));
 
+  const codeOf = (paperKey: string) => {
+    const repo = sampleItems.find((s) => s.type === "repo" && s.paper === paperKey);
+    return repo && `${repo.owner}/${repo.name}`;
+  };
+
   const items = sampleItems.map((s, index) => {
     const { score, delta24h, delta7d } = trends[index]!;
     const sourceId = s.type === "paper" ? arxivId(s.key) : `${s.owner}/${s.name}`;
@@ -77,6 +82,7 @@ export function buildSample(now = new Date()) {
       metrics: metricsAt(s, 0),
       trend: { score, delta24h, delta7d },
       ai: sampleAi(s, now),
+      githubRepo: s.type === "paper" ? codeOf(s.key) : undefined,
       arxivIds: s.paper ? [arxivId(s.paper)] : [],
       links: {
         paperId: s.paper ? idFor(s.paper) : undefined,

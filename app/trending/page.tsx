@@ -91,11 +91,17 @@ export default async function TrendingPage({ searchParams }: Props) {
             <option value="new">Newest</option>
           </select>
         </div>
-        <label className="col-span-full flex min-h-11 items-center gap-2 text-sm sm:col-span-1 lg:col-span-2">
-          <input type="checkbox" name="open" value="1" defaultChecked={Boolean(filters.open)} className="size-4 accent-primary" />
-          Open weights only
-        </label>
-        <div className="col-span-full flex flex-wrap gap-3 sm:col-span-2 sm:justify-end lg:col-span-4">
+        <div className="col-span-full flex flex-wrap gap-x-6 text-sm lg:col-span-3">
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" name="open" value="1" defaultChecked={Boolean(filters.open)} className="size-4 accent-primary" />
+            Open weights only
+          </label>
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" name="code" value="1" defaultChecked={Boolean(filters.code)} className="size-4 accent-primary" />
+            Papers with code
+          </label>
+        </div>
+        <div className="col-span-full flex flex-wrap gap-3 sm:justify-end lg:col-span-3">
           <FitsMine filters={filters} />
           {filtered && <Link href="/trending" className={secondaryButton}>Clear</Link>}
           <button className={primaryButton}>Apply filters</button>
@@ -106,7 +112,7 @@ export default async function TrendingPage({ searchParams }: Props) {
         <ItemList key={address} firstPage={page} filters={filters} path="/trending" />
       ) : (
         <p className={`${panel} p-6 text-center text-muted-foreground`}>
-          {filtered ? filters.fits && filters.type && filters.type !== "model" ? "“Runs on” works for models only. Set the type to Models." : "Nothing matches these filters. Try removing one." : "Nothing here yet. Check back after the next update."}
+          {filtered ? filters.fits && filters.type && filters.type !== "model" ? "“Runs on” works for models only. Set the type to Models." : filters.code && filters.type && filters.type !== "paper" ? "“Papers with code” works for papers only. Set the type to Papers." : "Nothing matches these filters. Try removing one." : "Nothing here yet. Check back after the next update."}
         </p>
       )}
     </div>

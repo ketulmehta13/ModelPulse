@@ -45,6 +45,41 @@ test("filters open below their field and narrow the list", async ({ page }) => {
   await expect(type).toHaveValue("");
 });
 
+test("papers with code can be found and lead to it", async ({ page }) => {
+  await page.goto("/papers");
+  const cards = page.locator("main li:has(h3)");
+  const all = await cards.count();
+  await page.getByRole("link", { name: "Has code" }).click();
+  await expect(page).toHaveURL(/\/papers\?code=1$/);
+  await expect(cards.filter({ hasNot: page.getByText("Code", { exact: true }) })).toHaveCount(0);
+  expect(await cards.count()).toBeGreaterThan(0);
+
+  // The choice stays when the order changes, and on the smallest phones nothing is cut off.
+  await page.getByRole("link", { name: "Newest" }).click();
+  await expect(page).toHaveURL(/sort=new&code=1|code=1&sort=new/);
+  await page.setViewportSize({ width: 320, height: 700 });
+  const tooWide = await page.locator("main li:has(h3), main nav a").evaluateAll(
+    (boxes) => boxes.filter((box) => box.getBoundingClientRect().right > innerWidth - 15).length);
+  expect(tooWide).toBe(0);
+
+  await cards.first().getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/papers\/.+/);
+  await expect(page.getByRole("link", { name: "Get the code" })).toHaveAttribute("href", /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/);
+  expect(await fitsTheScreen(page)).toBe(true);
+
+  await page.goto("/papers?code=1");
+  await page.getByRole("link", { name: "Has code" }).click();
+  await expect(page).toHaveURL(/\/papers$/);
+  await expect(cards).toHaveCount(all);
+
+  await page.goto("/trending");
+  await page.getByLabel("Papers with code").check();
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page).toHaveURL(/code=1/);
+  await expect(page.getByLabel("Papers with code")).toBeChecked();
+  await expect(cards.filter({ hasNot: page.getByText("Code", { exact: true }) })).toHaveCount(0);
+});
+
 test("newcomers find the guide, and the footer has ways to reach out", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Start with the beginner's guide" }).click();

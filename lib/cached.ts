@@ -17,6 +17,6 @@ const cachedFirstPage = unstable_cache((filters: Filters) => listItems(filters),
 export function listPage(filters: Filters, cursor?: string): Promise<CardPage> {
   if (cursor || filters.q || filters.license || filters.fits || filters.since || filters.topics) return listItems(filters, cursor);
   // One key for the same filters, whatever their order in the address.
-  const { type, tag, open, window, sort } = filters;
-  return cachedFirstPage({ type, tag, open, window, sort });
+  const { type, tag, open, code, window, sort } = filters;
+  return cachedFirstPage({ type, tag, open, code, window, sort });
 }

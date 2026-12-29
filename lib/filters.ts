@@ -21,6 +21,8 @@ const filterSchema = z.object({
   topics: z.string().transform((text) => parseTopics(text).join(",") || undefined).optional().catch(undefined),
   license: z.string().regex(/^[\w.+-]{1,60}$/).optional().catch(undefined),
   open: z.literal("1").optional().catch(undefined),
+  /** Only papers with public code. */
+  code: z.literal("1").optional().catch(undefined),
   window: z.enum(["24h", "7d", "30d"]).optional().catch(undefined),
   /** Only models that a computer from lib/hardware.ts can run. */
   fits: z.string().refine((id) => Boolean(findComputer(id))).optional().catch(undefined),

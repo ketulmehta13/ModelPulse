@@ -53,6 +53,16 @@ describe("listItems", () => {
     expect(recent).toContain("AskFirst-70B");
     expect(recent).not.toContain("Compact-Embed-v2");
   });
+  it("lists only papers with public code", async () => {
+    const { items } = await listItems(parseFilters({ code: "1" }));
+    expect(items.map((i) => i.title)).toContain("Sparse Routing for Long-Context Language Models");
+    expect(items.every((i) => i.type === "paper" && i.code)).toBe(true);
+    const papers = (await listItems({ type: "paper" })).items;
+    expect(papers.filter((i) => i.code)).toHaveLength(items.length);
+    expect(papers.length).toBeGreaterThan(items.length);
+    expect(await titles({ code: "1", type: "model" })).toEqual([]);
+    expect(parseFilters({ code: "yes" })).toEqual({});
+  });
   it("lists only models of a known size that fit a computer", async () => {
     expect(await titles({ fits: "rtx-4060" })).toEqual(expect.arrayContaining(["Router-8B-Instruct", "Router-1B", "ChartReader-3B"]));
     expect(await titles({ fits: "rtx-4060" })).toHaveLength(3);

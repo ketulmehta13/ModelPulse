@@ -1,16 +1,19 @@
 import Link from "next/link";
+import { withFilters } from "@/lib/filters";
+import { Icon } from "./icons";
 
-/** Switches a list between the fastest growing and the newest. */
-export function SortLinks({ path, newest }: { path: string; newest: boolean }) {
+/** Switches a list between the fastest growing and the newest. With `withCode` it can also be narrowed to papers with code. */
+export function SortLinks({ path, newest, withCode }: { path: string; newest: boolean; withCode?: boolean }) {
+  const address = (sort: boolean, code?: boolean) => withFilters(path, { sort: sort ? "new" : undefined, code: code ? "1" : undefined });
   const options = [
-    { label: "Trending", href: path, active: !newest },
-    { label: "Newest", href: `${path}?sort=new`, active: newest },
+    { label: "Trending", href: address(false, withCode), active: !newest },
+    { label: "Newest", href: address(true, withCode), active: newest },
   ];
   return (
     <nav aria-label="Sort" className="mb-6 flex gap-6 border-b border-border text-sm font-medium">
       {options.map(({ label, href, active }) => (
         <Link
-          key={href}
+          key={label}
           href={href}
           aria-current={active ? "true" : undefined}
           className={`-mb-px inline-flex min-h-11 items-center border-b-2 transition-colors duration-150 hover:text-foreground ${
@@ -20,6 +23,20 @@ export function SortLinks({ path, newest }: { path: string; newest: boolean }) {
           {label}
         </Link>
       ))}
+      {withCode !== undefined && (
+        <Link
+          href={address(newest, !withCode)}
+          aria-current={withCode ? "true" : undefined}
+          title={withCode ? "Show all papers" : "Show only papers with public code"}
+          className="group ml-auto inline-flex min-h-11 items-center"
+        >
+          <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors duration-150 ${
+            withCode ? "border-tone-repo/40 bg-tone-repo/10 text-tone-repo" : "border-border text-muted-foreground group-hover:text-foreground"
+          }`}>
+            <Icon name={withCode ? "check" : "code"} className="size-3.5" />Has code
+          </span>
+        </Link>
+      )}
     </nav>
   );
 }
