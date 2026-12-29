@@ -2,7 +2,7 @@ import Link from "next/link";
 import { formatCompact, formatOwners, itemPath, metricWord } from "@/lib/display";
 import type { CardData } from "@/lib/queries";
 import { card } from "../ui";
-import { CodeBadge, TagList, TypeBadge } from "./badges";
+import { TagList, TypeBadge } from "./badges";
 import { NewToYou } from "./new-since";
 import { SaveButton } from "./save-button";
 import { TimeAgo } from "./time-ago";
@@ -26,7 +26,7 @@ function ItemCard({ item }: { item: CardData }) {
         <SaveButton id={item.id} title={item.title} />
       </div>
       <h3 className="mt-3 line-clamp-3 font-semibold break-words">
-        {/* The link covers the whole card; the tags and the save button sit above it. */}
+        {/* The link covers the whole card; the tag links and the save button sit above it. */}
         <Link href={itemPath(item)} prefetch={false} className="after:absolute after:inset-0 after:rounded-card">
           {item.title}
         </Link>
@@ -37,10 +37,7 @@ function ItemCard({ item }: { item: CardData }) {
         <NewToYou foundAt={item.foundAt} />
       </p>
       <p className="mt-3 mb-5 line-clamp-2 text-sm break-words text-muted-foreground">{item.text}</p>
-      <div className="mt-auto flex flex-wrap items-end gap-2 lg:gap-1.5">
-        {item.code && <CodeBadge />}
-        <TagList tags={item.tags} max={item.code ? 2 : 3} className="relative" />
-      </div>
+      <TagList tags={item.tags} code={item.code} max={item.code ? 2 : 3} className="mt-auto w-fit" />
     </li>
   );
 }
