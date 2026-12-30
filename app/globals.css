@@ -146,7 +146,7 @@ body {
 .pulse-trace {
   stroke-dasharray: 14 100;
   stroke-dashoffset: 14;
-  animation: pulse-trace 5s linear infinite;
+  animation: pulse-trace 5s -0.5s linear infinite;
 }
 @keyframes pulse-trace {
   to { stroke-dashoffset: -100; }
