@@ -8,7 +8,9 @@ import { formatOwners } from "./display";
 import { parseTopics, windowStart, type Filters } from "./filters";
 import { FRAMEWORK_REPOS, FRAMEWORKS, findFramework, findLanguage, frameworkOf, frameworksStarting, storedLanguage, type Framework } from "./frameworks";
 import { findComputer, largestModel } from "./hardware";
-import { DailyHistory, Digest, Item, MetricSnapshot, type ItemData } from "./models";
+import { DailyHistory, Digest, Item, MetricSnapshot, ModelPrice, MonthlyReport, type ItemData } from "./models";
+import { monthOf } from "./month";
+import type { PriceList, PriceRow } from "./prices";
 import { MAIN_METRIC } from "./scoring";
 import { weekOf } from "./week";
 
@@ -476,4 +478,77 @@ export async function getDigest(week: string, now = new Date()): Promise<DigestP
     return card ? [{ ...card, growth }] : [];
   });
   return { entries, current: week === weekOf(now), older: older?.week, newer: newer?.week };
+}
+
+/** Every model with a price, with the pages we have for the ones that can be downloaded. */
+export async function getPrices(): Promise<PriceList> {
+  await connectDb();
+  const found = await ModelPrice.find().lean();
+  const pages = await Item.find({ type: "model", status: { $ne: "hidden" }, sourceId: { $in: found.flatMap(({ huggingfaceId }) => huggingfaceId ?? []) } }).select("sourceId slug").lean();
+  const slugs = new Map(pages.map(({ sourceId, slug }) => [sourceId, slug]));
+  const newest = (dates: (Date | null | undefined)[]) => dates.reduce<Date | undefined>((last, date) => (date && (!last || date > last) ? date : last), undefined)?.toISOString();
+  return {
+    rows: found.map(({ key, name, maker, input, output, context, releasedAt, score, codingScore, votes, huggingfaceId }) => ({
+      key, name, maker, input, output, context, releasedAt: releasedAt.toISOString(),
+      score: score ?? undefined, codingScore: codingScore ?? undefined, votes: votes ?? undefined,
+      open: Boolean(huggingfaceId), slug: huggingfaceId ? slugs.get(huggingfaceId) : undefined,
+    })),
+    updatedAt: newest(found.map(({ updatedAt }) => updatedAt)),
+    scoredAt: newest(found.map(({ scoredAt }) => scoredAt)),
+  };
+}
+
+export type ModelCost = Pick<PriceRow, "input" | "output" | "score">;
+
+/** Price and score of models by their Hugging Face id. The cheapest offer counts when there are several. */
+export async function getCosts(sourceIds: string[]): Promise<Record<string, ModelCost>> {
+  if (!sourceIds.length) return {};
+  await connectDb();
+  const found = await ModelPrice.find({ huggingfaceId: { $in: sourceIds } }).sort({ output: -1 }).lean();
+  return Object.fromEntries(found.map(({ huggingfaceId, input, output, score }) => [huggingfaceId!, { input, output, score: score ?? undefined }]));
+}
+
+export async function getMonths(): Promise<{ month: string; updatedAt: Date }[]> {
+  await connectDb();
+  return MonthlyReport.find().sort({ month: -1 }).select("month updatedAt -_id").lean();
+}
+
+export interface MonthlyPage {
+  entries: DigestEntry[];
+  found: { type: ItemType; count: number }[];
+  topics: { tag: AiTag; count: number }[];
+  languages: { name: string; count: number }[];
+  since: Date;
+  current: boolean;
+  older?: string;
+  newer?: string;
+}
+
+/** A month's report in its saved order, without items hidden since. */
+export async function getMonthly(month: string, now = new Date()): Promise<MonthlyPage | null> {
+  await connectDb();
+  const report = await MonthlyReport.findOne({ month }).lean();
+  if (!report) return null;
+  const [cards, older, newer] = await Promise.all([
+    getCards(report.entries.map(({ itemId }) => String(itemId))),
+    MonthlyReport.findOne({ month: { $lt: month } }).sort({ month: -1 }).select("month").lean(),
+    MonthlyReport.findOne({ month: { $gt: month } }).sort({ month: 1 }).select("month").lean(),
+  ]);
+  const growth = new Map(report.entries.map((entry) => [String(entry.itemId), entry.growth]));
+  return {
+    entries: cards.map((card) => ({ ...card, growth: growth.get(card.id)! })),
+    found: report.found, topics: report.topics, languages: report.languages,
+    since: report.since, current: month === monthOf(now), older: older?.month, newer: newer?.month,
+  };
+}
+
+/** Items whose text shares words with a question, best match first. Only ones we can describe. */
+export async function findByWords(words: string[], limit: number): Promise<CardData[]> {
+  if (!words.length) return [];
+  await connectDb();
+  const found = await Item.find(
+    { $text: { $search: words.map((word) => word.replace(/["\\-]/g, " ")).join(" ") }, status: "active", "ai.summary": { $exists: true } },
+    { textScore: { $meta: "textScore" } },
+  ).sort({ textScore: { $meta: "textScore" } }).limit(limit).select(CARD_FIELDS).lean();
+  return (found as unknown as StoredItem[]).map(toCard);
 }

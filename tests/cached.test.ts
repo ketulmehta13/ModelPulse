@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const listItems = vi.hoisted(() => vi.fn(async () => ({ items: [] })));
 const fromCache = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/queries", () => ({ listItems, getBest: vi.fn(), getMentions: vi.fn(), getLicenses: vi.fn(), getFrameworkCard: vi.fn(), getFrameworks: vi.fn(), getSpotted: vi.fn(), getTagCounts: vi.fn() }));
+vi.mock("@/lib/queries", () => ({ listItems, getBest: vi.fn(), getMentions: vi.fn(), getPrices: vi.fn(), getLicenses: vi.fn(), getFrameworkCard: vi.fn(), getFrameworks: vi.fn(), getSpotted: vi.fn(), getTagCounts: vi.fn() }));
 vi.mock("next/cache", () => ({
   unstable_cache: (load: (...args: unknown[]) => unknown) => (...args: unknown[]) => {
     fromCache(...args);

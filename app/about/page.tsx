@@ -51,6 +51,8 @@ const SOURCES = [
   { name: "Hugging Face", href: "https://huggingface.co" },
   { name: "arXiv", href: "https://arxiv.org" },
   { name: "GitHub", href: "https://github.com" },
+  { name: "OpenRouter", href: "https://openrouter.ai" },
+  { name: "Arena", href: "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset" },
 ];
 
 const PROFILES = [

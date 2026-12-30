@@ -10,8 +10,11 @@ import { siteUrl } from "../lib/site";
 import { adapters } from "./adapters";
 import { saveDigest } from "./digest";
 import { enrichItems } from "./enrich";
+import { saveMonthly } from "./monthly";
 import { runPipeline } from "./pipeline";
+import { savePrices } from "./prices";
 import { fillSizes } from "./size";
+import { getNetworks, postDaily } from "./social";
 import type { Adapter } from "./types";
 
 const SUMMARIES = "summaries";
@@ -34,6 +37,16 @@ async function addSizes() {
   }
 }
 
+/** Extras that must never fail the run. The next run tries again. */
+async function extra(name: string, task: () => Promise<object | number | null>) {
+  try {
+    const result = await task();
+    console.log(`${name}: ${result === null ? "still fresh" : typeof result === "number" ? `${result} items` : format(result) || "nothing to do"}`);
+  } catch (error) {
+    console.warn(`::warning::${name} did not work this time: ${(error as Error).message}`);
+  }
+}
+
 /** Returns false if something needs fixing. Reaching a limit is fine. */
 async function summarise(): Promise<boolean> {
   const report = await enrichItems(getLlm(), env().AI_DAILY_LIMIT, new Date());
@@ -43,7 +56,7 @@ async function summarise(): Promise<boolean> {
 
 /** Visits the main pages once, so the first real visitor does not wait for the new data. */
 async function warmSite() {
-  const paths = ["/", "/trending", "/models", "/papers", "/repos", "/weekly", "/about", ...AI_TAGS.map(tagPath)];
+  const paths = ["/", "/trending", "/models", "/papers", "/repos", "/weekly", "/monthly", "/prices", "/about", ...AI_TAGS.map(tagPath)];
   let ready = 0;
   for (const path of paths) {
     const response = await fetch(siteUrl(path), { signal: AbortSignal.timeout(20_000) }).catch(() => null);
@@ -79,7 +92,15 @@ async function main() {
   if (chosen.some((adapter) => adapter.source === "huggingface")) await addSizes();
   const summarised = (only && only !== SUMMARIES) || (await summarise());
   console.log(`weekly digest: ${await saveDigest(new Date())} items`);
+  await extra("monthly report", () => saveMonthly(new Date()));
+  await extra("prices and scores", () => savePrices(new Date()));
   await refreshSite();
+  // Last, so the links in a post lead to pages that are ready.
+  await extra("social posts", async () => {
+    const report = await postDaily(getNetworks(), new Date());
+    for (const [network, result] of Object.entries(report)) if (result !== "posted") console.warn(`::warning::${network} ${result}`);
+    return report;
+  });
   // Fails the job, so a scheduled run shows up as red.
   if (!collected || !summarised) process.exitCode = 1;
 }

@@ -18,6 +18,8 @@ const COLUMNS: { heading: string; links: FooterLink[] }[] = [
       { href: "/best", label: "Best for…" },
       { href: "/trending", label: "Trending now" },
       { href: "/weekly", label: "Weekly digest" },
+      { href: "/monthly", label: "Monthly report" },
+      { href: "/prices", label: "Prices and scores" },
       { href: "/spotted", label: "Spotted early" },
     ],
   },
@@ -31,6 +33,8 @@ const COLUMNS: { heading: string; links: FooterLink[] }[] = [
   {
     heading: "Behind the pulse",
     links: [
+      { href: "/ask", label: "Ask about AI" },
+      { href: "/stack", label: "Stack finder" },
       { href: "/compare", label: "Compare models" },
       { href: "/compare/repos", label: "Compare repos" },
       { href: "/compare/frameworks", label: "Compare frameworks" },

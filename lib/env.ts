@@ -16,6 +16,13 @@ const schema = z.object({
   GEMINI_API_KEY: optionalKey,
   GROQ_API_KEY: optionalKey,
   ANTHROPIC_API_KEY: optionalKey,
+  BLUESKY_HANDLE: optionalKey,
+  BLUESKY_APP_PASSWORD: optionalKey,
+  MASTODON_URL: z.preprocess(unsetIfEmpty, z.url({ protocol: /^https$/ }).optional()),
+  MASTODON_TOKEN: optionalKey,
+  TELEGRAM_BOT_TOKEN: optionalKey,
+  TELEGRAM_CHAT_ID: optionalKey,
+  ASK_DAILY_LIMIT: z.preprocess(unsetIfEmpty, z.coerce.number().int().min(0).default(30)),
   AI_DAILY_LIMIT: z.preprocess(unsetIfEmpty, z.coerce.number().int().min(0).default(50)),
 });
 
