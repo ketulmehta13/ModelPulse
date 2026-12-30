@@ -6,7 +6,7 @@ import { Icon } from "./icons";
 export function SortLinks({ path, newest, withCode, keep }: { path: string; newest: boolean; withCode?: boolean; keep?: Filters }) {
   const address = (sort: boolean, code?: boolean) => withFilters(path, { ...keep, sort: sort ? "new" : undefined, code: code ? "1" : undefined });
   const options = [
-    { label: "Trending", href: address(false, withCode), active: !newest },
+    { label: keep?.q ? "Best match" : "Trending", href: address(false, withCode), active: !newest },
     { label: "Newest", href: address(true, withCode), active: newest },
   ];
   return (

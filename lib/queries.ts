@@ -76,16 +76,22 @@ async function findCards(filter: QueryFilter<ItemData>, limit: number, sort: typ
 const searchWords = (q: string) => q.split(/\s+/).slice(0, 8);
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Matches whole words anywhere, and parts of words in titles and owners ("qwen" finds "Qwen4-35B"). */
-async function searchFilter(q: string): Promise<QueryFilter<ItemData>> {
+/**
+ * What a search finds, best matches first: that exact name, names with words that start like it ("qwen" finds "Qwen4-35B"),
+ * parts of names and owners, and whole words in descriptions. An item can match several.
+ */
+async function searchGroups(q: string): Promise<QueryFilter<ItemData>[]> {
   const words = searchWords(q);
   const quoted = words.map((word) => `"${word.replace(/["\\]/g, "")}"`).join(" ");
   const textMatches = await Item.find({ $text: { $search: quoted } }).select("_id").limit(500).lean();
+  // "llama cpp" is also the name "llama-cpp".
+  const exact = new RegExp(`^${words.map(escapeRegex).join("[\\s_.-]+")}$`, "i");
+  const starts = words.map((word) => ({ title: new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegex(word)}`, "iu") }));
   const partial = words.map((word) => {
     const pattern = new RegExp(escapeRegex(word), "i");
     return { $or: [{ title: pattern }, { orgOrAuthors: pattern }] };
   });
-  return { $or: [{ _id: { $in: textMatches.map((item) => item._id) } }, { $and: partial }] };
+  return [{ title: exact }, { $and: starts }, { $and: partial }, { _id: { $in: textMatches.map((item) => item._id) } }];
 }
 
 const inTopics = (topics: string): QueryFilter<ItemData> => ({ aiTags: { $in: parseTopics(topics) } });
@@ -98,6 +104,9 @@ function withFramework(id: string): QueryFilter<ItemData> {
 }
 
 const CURSOR = { trend: /^(\d{1,3}(?:\.\d{1,2})?)_([a-f\d]{24})$/, date: /^(\d{12,13})_([a-f\d]{24})$/ };
+
+/** A search by trending score goes through its groups in turn, so its cursor starts with the group: "1~45.2_<id>". */
+const GROUP = /^([0-3])~/;
 
 /** One page of items, by trending score or newest first. The cursor is the last item's score or time, and its id. */
 export async function listItems(filters: Filters, cursor?: string, limit = PAGE_SIZE): Promise<CardPage> {
@@ -115,29 +124,40 @@ export async function listItems(filters: Filters, cursor?: string, limit = PAGE_
   if (filters.framework) conditions.push(withFramework(filters.framework));
   const computer = findComputer(filters.fits);
   if (computer) conditions.push({ type: "model", params: { $gt: 0, $lte: largestModel(computer) } });
-  if (filters.q) conditions.push(await searchFilter(filters.q));
 
   const newest = filters.sort === "new";
   if (filters.since) conditions.push(foundSince(filters.since));
   if (newest || filters.since) conditions.push(NOTICED);
-  const after = CURSOR[newest ? "date" : "trend"].exec(cursor ?? "");
+  const matches = filters.q ? await searchGroups(filters.q) : [];
+  const ranked = matches.length > 0 && !newest;
+  if (matches.length && newest) conditions.push({ $or: matches });
+  const startGroup = ranked ? Number(GROUP.exec(cursor ?? "")?.[1] ?? 0) : 0;
+  const after = CURSOR[newest ? "date" : "trend"].exec((cursor ?? "").replace(GROUP, ""));
+  const rest: QueryFilter<ItemData>[] = [];
   if (after) {
     const _id = { $lt: new Types.ObjectId(after[2]) };
     const score = Number(after[1]);
     const time = new Date(score);
-    conditions.push({
+    rest.push({
       $or: newest
         ? [{ publishedAt: { $lt: time } }, { publishedAt: time, _id }]
         : [{ "trend.score": { $lt: score } }, { "trend.score": score, _id }],
     });
   }
 
-  const found = (await Item.find({ $and: conditions }).sort(newest ? BY_DATE : BY_TREND).limit(limit + 1).select(CARD_FIELDS).lean()) as StoredItem[];
-  const items = found.slice(0, limit);
+  const found: { item: StoredItem; group: number }[] = [];
+  for (let group = startGroup; group < (ranked ? matches.length : 1) && found.length <= limit; group++) {
+    const own = ranked ? [matches[group]!, ...(group ? [{ $nor: matches.slice(0, group) }] : [])] : [];
+    const $and = [...conditions, ...own, ...(group === startGroup ? rest : [])];
+    const items = (await Item.find({ $and }).sort(newest ? BY_DATE : BY_TREND).limit(limit + 1 - found.length).select(CARD_FIELDS).lean()) as StoredItem[];
+    found.push(...items.map((item) => ({ item, group })));
+  }
+  const items = found.slice(0, limit).map(({ item }) => item);
   const last = items.at(-1);
+  const lastGroup = ranked && last ? `${found[items.length - 1]!.group}~` : "";
   return {
     items: items.map(toCard),
-    next: found.length > limit && last ? `${newest ? last.publishedAt.getTime() : (last.trend?.score ?? 0)}_${last._id}` : undefined,
+    next: found.length > limit && last ? `${lastGroup}${newest ? last.publishedAt.getTime() : (last.trend?.score ?? 0)}_${last._id}` : undefined,
   };
 }
 
@@ -188,16 +208,14 @@ export async function getFrameworks(): Promise<Record<string, CardData>> {
   return Object.fromEntries(items.map((item) => [frameworkOf(item.sourceId)!.id, toCard(item)]));
 }
 
-/** Well-known frameworks with that name, titles with a word that starts with what was typed, then everything else a search would find. */
+/** Well-known frameworks with that name, then what a search would find. */
 export async function suggestItems(q: string, { type, limit = 8 }: { type?: ItemType; limit?: number } = {}): Promise<Suggestion[]> {
-  const starts = searchWords(q).map((word) => ({ title: new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegex(word)}`, "iu") }));
   const frameworks = type && type !== "repo" ? [] : frameworksStarting(q).map(({ repo }) => repo);
-  const [known, named, others] = await Promise.all([
+  const [known, others] = await Promise.all([
     frameworks.length ? findCards({ source: "github", sourceId: { $in: frameworks } }, limit) : [],
-    findCards({ $and: starts, ...(type && { type }) }, limit),
     listItems({ q, type }, undefined, limit),
   ]);
-  const unique = new Map([...known, ...named, ...others.items].map((card) => [card.id, card]));
+  const unique = new Map([...known, ...others.items].map((card) => [card.id, card]));
   return [...unique.values()].slice(0, limit).map(({ id, type, title, slug, metric, owners }) => ({
     id, type, title, slug, metric, owner: formatOwners(owners),
   }));
