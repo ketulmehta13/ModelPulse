@@ -45,7 +45,7 @@ export default async function TrendingPage({ searchParams }: Props) {
     <div className="py-8 sm:py-10">
       <JsonLd data={breadcrumbs(["Trending", "/trending"])} />
       <h1 className={pageTitle}>{filters.q ? <>Results for “{filters.q}”</> : filters.since ? "New on ModelPulse" : filters.topics ? "Your topics" : filters.sort ? "Newest" : "Trending"}</h1>
-      <p className="mt-2 mb-6 text-muted-foreground">{filters.since ? `Found since ${formatDate(Number(filters.since))}, ${filters.sort ? "newest" : "fastest-growing"} first.` : filters.topics ? `${filters.sort ? "Newest" : "Trending"} in ${topicNames}.` : filters.sort ? "The latest models, papers and repos, newest first." : "Ranked by recent growth, not total size."}</p>
+      <p className="mt-2 mb-6 text-muted-foreground">{filters.since ? `Found since ${formatDate(Number(filters.since))}, ${filters.sort ? "newest" : "fastest-growing"} first.` : filters.topics ? `${filters.sort ? "Newest" : "Trending"} in ${topicNames}.` : filters.sort ? "The latest models, papers and repos, newest first." : filters.q ? "Matching names first, then the fastest-growing that mention it." : "Ranked by recent growth, not total size."}</p>
 
       {/* A plain form: filters live in the URL and work without JavaScript. */}
       <form key={`filters ${address}`} action="/trending" className={`${panel} mb-6 grid grid-cols-2 items-end gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6`}>
@@ -94,7 +94,7 @@ export default async function TrendingPage({ searchParams }: Props) {
         <div>
           <label htmlFor="sort" className={label}>Sort by</label>
           <select id="sort" name="sort" defaultValue={filters.sort ?? ""} className={field}>
-            <option value="">Trending</option>
+            <option value="">{filters.q ? "Best match" : "Trending"}</option>
             <option value="new">Newest</option>
           </select>
         </div>

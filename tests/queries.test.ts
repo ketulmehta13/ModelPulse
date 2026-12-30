@@ -106,6 +106,29 @@ describe("listItems", () => {
     expect(await titles({ q: "voxfield" })).toHaveLength(3);
     for (const q of ['"', "(.*", "\\", "$where", "zzzz"]) expect(await titles({ q })).toEqual([]);
   });
+  it("puts matching names before items that only mention the word", async () => {
+    const before = await Item.find({ title: { $in: ["router", "live-captions", "tinyserve"] } }).lean();
+    // The only mention grows fastest and the exact name slowest, so growth alone would turn the order around.
+    await Item.updateOne({ title: "live-captions" }, { description: "Captions that run next to router", "trend.score": 99 });
+    await Item.updateOne({ title: "tinyserve" }, { orgOrAuthors: ["myrouters"], "trend.score": 98 });
+    await Item.updateOne({ title: "router" }, { "trend.score": 1 });
+    const all = (await listItems({ q: "router" })).items.map((i) => i.title);
+    expect(all[0]).toBe("router");
+    expect(all.slice(1, 3).sort()).toEqual(["Router-1B", "Router-8B-Instruct"]);
+    expect(all.indexOf("tinyserve")).toBe(3);
+    expect(all.indexOf("live-captions")).toBeGreaterThan(3);
+    // One at a time gives the same list: nothing is lost or repeated between groups.
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await listItems({ q: "router" }, cursor, 1);
+      seen.push(...page.items.map((i) => i.title));
+      cursor = page.next;
+    } while (cursor);
+    expect(seen).toEqual(all);
+    expect((await listItems({ q: "router", sort: "new" })).items).toHaveLength(all.length);
+    await Promise.all(before.map(({ _id, ...item }) => Item.replaceOne({ _id }, item)));
+  });
   it("pages through everything newest first, also when dates are equal", async () => {
     await Item.updateMany({ type: "paper" }, { publishedAt: new Date("2026-06-01") });
     const seen: { id: string; publishedAt: string }[] = [];
