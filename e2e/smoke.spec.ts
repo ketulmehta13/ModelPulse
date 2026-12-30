@@ -622,3 +622,11 @@ test("every page can be found from the header, on every screen", async ({ page }
   await expect(page).toHaveURL(/\/trending\?q=router/);
   expect(errors).toEqual([]);
 });
+
+test("the site is always dark, also for visitors who once chose light", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("theme", "light"));
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveClass("dark");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(11, 11, 12)");
+  await expect(page.getByRole("button", { name: /light and dark/ })).toHaveCount(0);
+});

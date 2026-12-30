@@ -206,6 +206,10 @@ all of them have (`alignLines` in `lib/chart.ts`), so big and small repos share 
 picture, for link previews and to download. Three is the limit because a fourth line colour can't be told apart by everyone.
 Only the plain `/compare` and `/compare/repos` pages can be indexed.
 
+## Dark only
+
+The site always uses the dark theme. The light theme is still in the code, switched off by `LIGHT_THEME` in `app/theme.ts`.
+
 ## Finding your way
 
 `app/explore.ts` lists the pages that are not lists of items. The "More" menu in the header shows all of them and the home page the first six,
