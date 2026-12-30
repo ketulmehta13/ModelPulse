@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { FEEDS, feedPath } from "@/lib/feed";
 import { SITEMAPS } from "@/lib/sitemap";
 
 const digest = (text: string) => createHash("sha256").update(text).digest();
@@ -13,6 +14,6 @@ export function POST(request: Request) {
     return Response.json({ error: "Not allowed" }, { status: 401 });
   }
   revalidatePath("/", "layout");
-  for (const path of SITEMAPS) revalidatePath(path);
+  for (const path of [...SITEMAPS, ...FEEDS.map(({ file }) => feedPath(file))]) revalidatePath(path);
   return Response.json({ refreshed: true });
 }

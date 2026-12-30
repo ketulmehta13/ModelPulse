@@ -6,7 +6,8 @@ import { alignLines } from "@/lib/chart";
 import { compareImagePath, comparePath, MAX_COMPARED, parseCompared, shortNames, standout, versus } from "@/lib/compare";
 import { formatNumber } from "@/lib/display";
 import type { SearchParams } from "@/lib/filters";
-import { FRAMEWORK_GROUPS, FRAMEWORKS, frameworkOf, storedLanguage } from "@/lib/frameworks";
+import { FRAMEWORK_PAIRS } from "@/lib/framework-pairs";
+import { FRAMEWORKS, frameworkOf, storedLanguage } from "@/lib/frameworks";
 import { getComparable, getCompared, getHistory, type ComparedItem } from "@/lib/queries";
 import { pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
@@ -15,8 +16,9 @@ import { Breadcrumb } from "../../components/breadcrumb";
 import { CompareRow, CompareTable, CompareTabs, Published } from "../../components/compare-table";
 import { GrowthLines } from "../../components/growth-lines";
 import { Icon } from "../../components/icons";
+import { PairLinks } from "../../components/pair-links";
 import { ShareLink } from "../../components/share-link";
-import { pageTitle, panel, secondaryButton, sectionTitle } from "../../ui";
+import { pageTitle, panel, secondaryButton, sectionTitle, textLink } from "../../ui";
 
 type Props = { searchParams: Promise<SearchParams> };
 
@@ -75,16 +77,6 @@ function Suggestions({ title, links }: { title: string; links: Suggested[] }) {
   );
 }
 
-/** The two best-known frameworks of each group, against each other. */
-async function popularPairs(): Promise<Suggested[]> {
-  const items = await cachedFrameworks();
-  return FRAMEWORK_GROUPS.flatMap((group) => {
-    const pair = FRAMEWORKS.filter(({ id, group: own }) => own === group.id && items[id])
-      .sort((a, b) => items[b.id]!.metric - items[a.id]!.metric).slice(0, 2);
-    return pair.length === 2 ? [{ href: comparePath(pair.map(({ id }) => items[id]!.slug), "repo"), label: pair.map(({ name }) => name).join(" vs ") }] : [];
-  });
-}
-
 /** Today's top repos against each other, two by two. */
 async function trendingNow(): Promise<Suggested[]> {
   const { items } = await listPage({ type: "repo" });
@@ -108,7 +100,7 @@ export default async function CompareReposPage({ searchParams }: Props) {
   const slugs = repos.map((repo) => repo.slug);
   const names = shortNames(repos);
   const [suggested, trending] = await Promise.all([
-    repos.length === 0 ? popularPairs() : repos.length === 1 ? rivals(repos[0]!) : [],
+    repos.length === 1 ? rivals(repos[0]!) : [],
     repos.length === 0 ? trendingNow() : [],
   ]);
   const image = compareImagePath(slugs);
@@ -132,7 +124,15 @@ export default async function CompareReposPage({ searchParams }: Props) {
       </div>
 
       <Suggestions title="Growing fast right now" links={trending} />
-      {repos.length === 0 && <Suggestions title="Popular frameworks" links={suggested} />}
+      {repos.length === 0 && (
+        <section className="mt-10">
+          <div className="mb-3 flex items-baseline justify-between gap-4">
+            <h2 className={sectionTitle}>Popular frameworks, compared for you</h2>
+            <Link href="/compare/frameworks" className={`${textLink} -my-3 shrink-0 py-3 text-sm`}>See all<span className="sr-only"> framework comparisons</span></Link>
+          </div>
+          <PairLinks pairs={FRAMEWORK_PAIRS.slice(0, 6)} />
+        </section>
+      )}
       {repos.length === 1 && (
         <>
           <p className="mt-4 text-sm text-muted-foreground">Now add a second repo to compare it with.</p>

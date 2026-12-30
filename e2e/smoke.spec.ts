@@ -209,7 +209,7 @@ test("frameworks and languages have pages of their own", async ({ page }) => {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("pip install langchain");
 
   // Useful before ingest has found it, too.
-  await page.getByRole("link", { name: "LangGraph" }).click();
+  await page.getByRole("link", { name: "LangGraph", exact: true }).click();
   await expect(page.getByRole("heading", { name: "What is LangGraph?" })).toBeVisible();
 
   await page.goto("/frameworks/langchain");
@@ -593,7 +593,7 @@ test("every page can be found from the header, on every screen", async ({ page }
     await page.goto("/papers");
     await more.click();
     const links = panel.getByRole("link");
-    await expect(links).toHaveCount(9);
+    await expect(links).toHaveCount(12);
     // The last link can be reached, by scrolling inside the menu on a small phone.
     await links.last().scrollIntoViewIfNeeded();
     await expect(links.last()).toBeInViewport({ ratio: 1 });
@@ -611,7 +611,7 @@ test("every page can be found from the header, on every screen", async ({ page }
   await more.click();
   await page.getByRole("link", { name: "ModelPulse" }).first().click();
   await expect(panel).toBeHidden();
-  await expect(page.getByRole("navigation", { name: "What would you like to do?" }).getByRole("link")).toHaveCount(6);
+  await expect(page.getByRole("navigation", { name: "What would you like to do?" }).getByRole("link")).toHaveCount(8);
 
   // Search works from any page.
   await page.goto("/about");
@@ -650,4 +650,64 @@ test("the home page shows one search at a time", async ({ page }) => {
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Models" }).click();
     await expect(icon).toBeVisible();
   }
+});
+
+test("frameworks are compared on pages of their own", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/compare/frameworks");
+  await expect(page.locator("main li h3")).toHaveCount(15);
+  await page.locator("main").getByRole("link", { name: "LangChain vs LlamaIndex" }).click();
+  await expect(page).toHaveURL(/\/compare\/langchain-vs-llamaindex$/);
+  await expect(page).toHaveTitle(/^LangChain vs LlamaIndex: Which One/);
+  await expect(page.getByRole("heading", { name: "Which one should you choose?" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /^New stars since .+LangChain: .+LlamaIndex: / })).toBeVisible();
+  await expect(page.getByRole("table", { name: "LangChain vs LlamaIndex in numbers" }).getByRole("cell", { name: /130,000/ })).toBeVisible();
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/compare\/repos\/image\?r=langchain-ai-langchain-repo,run-llama-llama-index-repo$/);
+  await page.getByRole("link", { name: "Add a third to the chart" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("langchain vs llama_index");
+
+  // The other way round leads to the same page, and a pair without data still has its answer.
+  await page.goto("/compare/llamaindex-vs-langchain");
+  await expect(page).toHaveURL(/\/compare\/langchain-vs-llamaindex$/);
+  await page.goto("/compare/ollama-vs-vllm");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ollama vs vLLM");
+  await expect(page.getByRole("heading", { name: "Can you use them together?" })).toBeVisible();
+  expect((await page.goto("/compare/ollama-vs-nothing"))!.status()).toBe(404);
+  expect(await fitsTheScreen(page)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("the best models and tools for a job have a list", async ({ page }) => {
+  await page.goto("/best");
+  await expect(page.locator("main li h3")).toHaveCount(10);
+  await page.getByRole("link", { name: "Best AI models for a small laptop" }).click();
+  await expect(page).toHaveURL(/\/best\/models-for-small-laptop$/);
+  await expect(page.getByRole("heading", { name: "Before you choose" })).toBeVisible();
+  await expect(page.locator("main section ol li").first()).toContainText(/Needs about [\d.]+ GB/);
+  await expect(page.getByText("nobody can pay to be here")).toBeVisible();
+  await page.locator("main ol li h3 a").first().click();
+  await expect(page).toHaveURL(/\/models\//);
+});
+
+test("the site can be followed with RSS", async ({ page, request, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/rss");
+  await expect(page.locator('head link[type="application/rss+xml"]')).toHaveCount(5);
+  await page.getByRole("button", { name: "Copy feed link" }).first().click();
+  await expect(page.getByRole("button", { name: "Link copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/feed\/all\.xml$/);
+  for (const file of ["all", "models", "papers", "repos", "weekly"]) {
+    const response = await request.get(`/feed/${file}.xml`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toContain("application/rss+xml");
+    // The browser's own reader finds no mistakes in the file.
+    const { error, items } = await page.evaluate((text) => {
+      const doc = new DOMParser().parseFromString(text, "application/xml");
+      return { error: doc.querySelector("parsererror")?.textContent ?? "", items: doc.querySelectorAll("item").length };
+    }, await response.text());
+    expect(error).toBe("");
+    if (file !== "weekly") expect(items).toBeGreaterThan(3);
+  }
+  expect((await request.get("/feed/nope.xml")).status()).toBe(404);
 });

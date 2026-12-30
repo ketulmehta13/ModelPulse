@@ -3,6 +3,7 @@ import { excerpt } from "../ingest/text";
 import { codeUrl, formatOwners, itemPath, tagLabel, TYPE_INFO } from "./display";
 import { frameworkPath, type Framework } from "./frameworks";
 import type { CardData, StoredItem } from "./queries";
+import { FEEDS, feedPath } from "./feed";
 import { isLive, siteUrl } from "./site";
 import { weekPath } from "./week";
 
@@ -21,7 +22,7 @@ export function pageMetadata(
   return {
     title: { absolute: title },
     description: text,
-    alternates: { canonical: url },
+    alternates: { canonical: url, types: { "application/rss+xml": FEEDS.map(({ file, title: name }) => ({ url: siteUrl(feedPath(file)), title: `${SITE_NAME}: ${name}` })) } },
     robots: { index: isLive() && indexable, follow: true },
     openGraph: { title, description: text, url, siteName: SITE_NAME, type, locale: "en_US", ...share },
     twitter: { card: "summary_large_image", title, description: text, ...share },
@@ -98,6 +99,12 @@ export const listJsonLd = (name: string, path: string, entries: { name: string; 
       "@type": "ListItem", position: index + 1, name: entry.name, url: siteUrl(entry.path),
     })),
   },
+});
+
+/** Questions the page answers, word for word. */
+export const questionsJsonLd = (questions: [question: string, answer: string][]) => ({
+  "@type": "FAQPage",
+  mainEntity: questions.map(([name, text]) => ({ "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text } })),
 });
 
 export const digestJsonLd = (week: string, dates: string, entries: Pick<CardData, "type" | "slug" | "title">[]) =>

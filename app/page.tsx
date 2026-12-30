@@ -67,7 +67,7 @@ export default async function Home() {
 
       <nav aria-labelledby="explore-title" className="mb-12">
         <h2 id="explore-title" className={`${sectionTitle} mb-3`}>What would you like to do?</h2>
-        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {TOOLS.map(({ href, label, text, icon }) => (
             <li key={href}>
               <Link href={href} className={`${card} flex h-full flex-col gap-2 p-4 sm:flex-row sm:gap-3`}>

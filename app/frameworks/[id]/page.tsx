@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { cachedFrameworks } from "@/lib/cached";
 import { comparePath, MAX_COMPARED } from "@/lib/compare";
 import { codeUrl, formatNumber, itemPath } from "@/lib/display";
+import { pairsWith } from "@/lib/framework-pairs";
 import { FRAMEWORK_GUIDES } from "@/lib/framework-guides";
 import { findFramework, findGroup, FRAMEWORKS, frameworkPath, languagePath, LANGUAGES } from "@/lib/frameworks";
 import { getHistory, listItems } from "@/lib/queries";
@@ -14,6 +15,7 @@ import { GrowthChart } from "../../components/growth-chart";
 import { Icon } from "../../components/icons";
 import { ItemGrid } from "../../components/item-card";
 import { JsonLd } from "../../components/json-ld";
+import { PairLinks } from "../../components/pair-links";
 import { ShareLink } from "../../components/share-link";
 import { chip, pageTitle, panel, primaryButton, secondaryButton, sectionTitle, textLink } from "../../ui";
 
@@ -45,6 +47,7 @@ export default async function FrameworkPage({ params }: Props) {
   const group = findGroup(framework.group)!;
   const language = LANGUAGES.find((known) => known.name === own?.stack);
   const others = FRAMEWORKS.filter((other) => other.group === group.id && other.id !== id);
+  const pairs = pairsWith(id);
   const rivals = others.filter((other) => items[other.id]).slice(0, MAX_COMPARED - 1);
 
   return (
@@ -115,6 +118,13 @@ export default async function FrameworkPage({ params }: Props) {
         <p className="mt-1 mb-4 text-sm text-muted-foreground">Others in the same group: {group.name.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase())}.</p>
         <FrameworkCards frameworks={others} items={items} />
       </section>
+
+      {pairs.length > 0 && (
+        <section className="mt-10">
+          <h2 className={`${sectionTitle} mb-3`}>{name} compared</h2>
+          <PairLinks pairs={pairs} />
+        </section>
+      )}
     </article>
   );
 }

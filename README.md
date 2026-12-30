@@ -210,9 +210,18 @@ Only the plain `/compare` and `/compare/repos` pages can be indexed.
 
 The site always uses the dark theme. The light theme is still in the code, switched off by `LIGHT_THEME` in `app/theme.ts`.
 
+## Comparison pages, "best for" lists and feeds
+
+- **`/compare/<a>-vs-<b>`:** two frameworks compared. The texts in `lib/framework-pairs.ts` are written by hand; the chart and numbers come from the database.
+- **`/best/<id>`:** the most liked models or repos for one job. `lib/best.ts` has the texts and says which items belong. A page with fewer than
+  three items is kept out of search engines.
+- **`/feed/<name>.xml`:** RSS feeds, listed in `lib/feed.ts` and explained to visitors on `/rss`.
+
+Add a page only when there is something useful to say on it: search engines treat pages made in bulk as spam.
+
 ## Finding your way
 
-`app/explore.ts` lists the pages that are not lists of items. The "More" menu in the header shows all of them and the home page the first six,
+`app/explore.ts` lists the pages that are not lists of items. The "More" menu in the header shows all of them and the home page the first eight,
 so add a new page there.
 
 ## Badges
