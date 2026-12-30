@@ -428,6 +428,11 @@ test("repos can be narrowed by language and framework", async ({ page }) => {
   await page.goto("/repos?q=zzzz&stack=go");
   await expect(page.getByText("No repos match these filters.")).toBeVisible();
 
+  // On a tall monitor the footer of a short page still ends at the bottom of the screen.
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  const footer = (await page.getByRole("contentinfo").boundingBox())!;
+  expect(footer.y + footer.height).toBeGreaterThanOrEqual(1439);
+
   for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     for (const path of ["/repos", "/repos?framework=langchain", "/repos/langchain-ai-langchain-repo"]) {
