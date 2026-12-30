@@ -675,6 +675,21 @@ test("the home page shows one search at a time", async ({ page }) => {
     await expect(icon).toBeHidden();
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Models" }).click();
     await expect(icon).toBeVisible();
+    // The list of everything has a search box too, also after its filters change.
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Trending" }).click();
+    await expect(page.getByLabel("Search", { exact: true }).last()).toBeInViewport();
+    await expect(icon).toBeHidden();
+    await page.goto("/trending?type=model");
+    await page.getByRole("link", { name: "Clear" }).click();
+    await expect(page).toHaveURL(/\/trending$/);
+    await expect(icon).toBeHidden();
+    await page.evaluate(() => window.scrollTo(0, 1200));
+    await expect(icon).toBeVisible();
+    await page.goto("/repos");
+    await expect(page.getByRole("combobox", { name: "Search repos" })).toBeInViewport();
+    await expect(icon).toBeHidden();
+    await page.goto("/no-such-page");
+    await expect(icon).toBeHidden();
   }
 });
 
