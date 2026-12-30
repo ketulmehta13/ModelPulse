@@ -1,8 +1,8 @@
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { badgeMarkdown, badgeSvg, badgeText } from "@/lib/badge";
-import { axis } from "@/lib/chart";
-import { comparePath, parseCompared, standout } from "@/lib/compare";
+import { alignLines, axis, spread } from "@/lib/chart";
+import { compareImagePath, comparePath, parseCompared, standout, versus } from "@/lib/compare";
 import { DAY_MS } from "@/lib/constants";
 import { connectDb, disconnectDb } from "@/lib/db";
 import { formatTimes, timeAgo } from "@/lib/display";
@@ -10,7 +10,7 @@ import { parseFilters, withFilters } from "@/lib/filters";
 import { FRAMEWORK_GUIDES, GROUP_EXPLAINED } from "@/lib/framework-guides";
 import { FRAMEWORK_GROUPS, FRAMEWORKS } from "@/lib/frameworks";
 import { ensureIndexes, Item, MetricSnapshot } from "@/lib/models";
-import { getBadge, getCards, getCompared, getFrameworkCard, getFrameworks, getHistory, getHome, getIndexableItems, getItem, getNews, getRelated, getSpotted, getTagCounts, listItems, suggestItems } from "@/lib/queries";
+import { getBadge, getCards, getComparable, getCompared, getFrameworkCard, getFrameworks, getHistory, getHome, getIndexableItems, getItem, getNews, getRelated, getSpotted, getTagCounts, listItems, suggestItems } from "@/lib/queries";
 import { parseIds, savedLink } from "@/lib/saved";
 import { nextVisit, parseVisit, VISIT_GAP_MS, visitText } from "@/lib/visit";
 import { isIndexable } from "@/lib/visibility";
@@ -236,6 +236,22 @@ describe("comparisons", () => {
     const found = await suggestItems("rout", { type: "model" });
     expect(found.map((item) => item.title).sort()).toEqual(["Router-1B", "Router-8B-Instruct"]);
   });
+  it("finds repos, and popular ones to put next to a repo", async () => {
+    const [ragkit] = await getCompared(["sample-stacks-ragkit-repo", "sample-northlight-router-8b-instruct"], "repo");
+    expect(ragkit).toMatchObject({ title: "ragkit", slug: "sample-stacks-ragkit-repo" });
+    expect(ragkit!.stars).toBeGreaterThan(0);
+    const others = await getComparable("sample-stacks-ragkit-repo");
+    expect(others.length).toBeGreaterThan(0);
+    expect(others.every((other) => other.type === "repo" && other.slug !== "sample-stacks-ragkit-repo")).toBe(true);
+    expect(await getComparable("nope")).toEqual([]);
+  });
+  it("writes the address of a repo comparison and its picture, and names repos apart", () => {
+    expect(comparePath(["a", "b"], "repo")).toBe("/compare/repos?r=a,b");
+    expect(comparePath([], "repo")).toBe("/compare/repos");
+    expect(compareImagePath(["a", "b"])).toBe("/compare/repos/image?r=a,b");
+    expect(versus([{ title: "x", sourceId: "a/x" }, { title: "y", sourceId: "b/y" }])).toBe("x vs y");
+    expect(versus([{ title: "x", sourceId: "a/x" }, { title: "x", sourceId: "b/x" }])).toBe("a/x vs b/x");
+  });
   it("reads three valid slugs at most, each once, and writes them back", () => {
     expect(parseCompared("a,b,a,c,d")).toEqual(["a", "b", "c"]);
     expect(parseCompared(["a,<b>,", "x"])).toEqual(["a"]);
@@ -393,6 +409,33 @@ describe("topicsFor", () => {
     [{ ...base, title: "Sorting numbers quickly", description: "We drag and fragment storage." }, []],
   ])("%#", (item, expected) => {
     expect(topicsFor(item)).toEqual(expected);
+  });
+});
+
+describe("lines in one chart", () => {
+  const day = (n: number) => new Date(Date.UTC(2026, 0, n)).toISOString();
+  const history = (...points: [number, number][]) => points.map(([n, value]) => ({ date: day(n), value }));
+  it("starts on the first day all have, and counts new stars from there", () => {
+    const lines = alignLines([history([1, 100], [2, 110], [3, 130]), history([2, 5], [3, 9])])!;
+    expect(lines.dates).toEqual([day(2), day(3)]);
+    expect(lines.total).toEqual([[110, 130], [5, 9]]);
+    expect(lines.gained).toEqual([[0, 20], [0, 4]]);
+  });
+  it("keeps the last known value on a missing day", () => {
+    expect(alignLines([history([1, 1], [2, 2], [3, 3]), history([1, 7], [3, 9])])!.total[1]).toEqual([7, 7, 9]);
+  });
+  it("can show only the last days", () => {
+    expect(alignLines([history([1, 1], [20, 2], [40, 3])], 30)!.dates).toEqual([day(20), day(40)]);
+  });
+  it("is nothing without two days in common", () => {
+    expect(alignLines([])).toBeNull();
+    expect(alignLines([history([1, 1], [2, 2]), []])).toBeNull();
+    expect(alignLines([history([1, 1], [2, 2]), history([2, 2])])).toBeNull();
+  });
+  it("keeps labels apart and inside the chart, in their own order", () => {
+    expect(spread([50, 10, 90], 9)).toEqual([50, 10, 90]);
+    expect(spread([100, 99, 100], 9)).toEqual([91, 82, 100]);
+    expect(spread([0, 0], 9)).toEqual([0, 9]);
   });
 });
 

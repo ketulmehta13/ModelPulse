@@ -4,7 +4,7 @@ import { sitemap } from "@/lib/sitemap";
 export const dynamic = "force-static";
 
 const PAGES = [
-  "/", "/trending", "/models", "/papers", "/repos", "/frameworks", "/spotted", "/compare", "/guide", "/about",
+  "/", "/trending", "/models", "/papers", "/repos", "/frameworks", "/spotted", "/compare", "/compare/repos", "/guide", "/about",
   ...FRAMEWORKS.map(({ id }) => frameworkPath(id)), ...LANGUAGES.map(({ id }) => languagePath(id)),
 ];
 

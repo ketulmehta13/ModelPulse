@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cachedFrameworks } from "@/lib/cached";
+import { comparePath, MAX_COMPARED } from "@/lib/compare";
 import { codeUrl, formatNumber, itemPath } from "@/lib/display";
 import { FRAMEWORK_GUIDES } from "@/lib/framework-guides";
 import { findFramework, findGroup, FRAMEWORKS, frameworkPath, languagePath, LANGUAGES } from "@/lib/frameworks";
@@ -10,6 +11,7 @@ import { frameworkJsonLd, pageMetadata } from "@/lib/seo";
 import { Breadcrumb } from "../../components/breadcrumb";
 import { FrameworkCards } from "../../components/framework-card";
 import { GrowthChart } from "../../components/growth-chart";
+import { Icon } from "../../components/icons";
 import { ItemGrid } from "../../components/item-card";
 import { JsonLd } from "../../components/json-ld";
 import { ShareLink } from "../../components/share-link";
@@ -43,6 +45,7 @@ export default async function FrameworkPage({ params }: Props) {
   const group = findGroup(framework.group)!;
   const language = LANGUAGES.find((known) => known.name === own?.stack);
   const others = FRAMEWORKS.filter((other) => other.group === group.id && other.id !== id);
+  const rivals = others.filter((other) => items[other.id]).slice(0, MAX_COMPARED - 1);
 
   return (
     <article className="py-6 sm:py-8">
@@ -87,7 +90,14 @@ export default async function FrameworkPage({ params }: Props) {
               {own.delta7d > 0 && <>, <strong className="font-semibold">{formatNumber(own.delta7d)}</strong> of them from the last 7 days</>}.
             </p>
             {history.length > 1 && <div className="mt-5"><GrowthChart points={history} type="repo" metric="Stars" /></div>}
-            <Link href={itemPath(own)} className={`${textLink} mt-2 inline-flex min-h-11 items-center text-sm`}>More about its repo</Link>
+            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+              {rivals.length > 0 && (
+                <Link href={comparePath([own.slug, ...rivals.map((rival) => items[rival.id]!.slug)], "repo")} rel="nofollow" prefetch={false} className={`${secondaryButton} gap-2 py-2`}>
+                  <Icon name="trendingUp" className="size-4.5 shrink-0" />Compare with {rivals.map((rival) => rival.name).join(" and ")}
+                </Link>
+              )}
+              <Link href={itemPath(own)} className={`${textLink} inline-flex min-h-11 items-center text-sm`}>More about its repo</Link>
+            </div>
           </div>
         </section>
       )}

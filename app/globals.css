@@ -29,6 +29,11 @@
   --tone-model: #1d4ed8;
   --tone-paper: #7c3aed;
   --tone-repo: #137a39;
+
+  /* Lines in one chart. Checked in this order for colour-blind readers; a fourth colour does not pass. */
+  --line-1: #2a78d6;
+  --line-2: #d9541e;
+  --line-3: #0f9a69;
 }
 
 .dark {
@@ -58,6 +63,10 @@
   --tone-model: #60a5fa;
   --tone-paper: #a78bfa;
   --tone-repo: #4ade80;
+
+  --line-1: #3987e5;
+  --line-2: #d95926;
+  --line-3: #199e70;
 }
 
 @theme inline {
@@ -78,6 +87,9 @@
   --color-tone-model: var(--tone-model);
   --color-tone-paper: var(--tone-paper);
   --color-tone-repo: var(--tone-repo);
+  --color-line-1: var(--line-1);
+  --color-line-2: var(--line-2);
+  --color-line-3: var(--line-3);
   --radius-card: var(--radius);
   --shadow-surface: var(--shadow-surface);
   --shadow-float: var(--shadow-float);

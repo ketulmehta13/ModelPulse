@@ -31,6 +31,7 @@ const COLUMNS: { heading: string; links: FooterLink[] }[] = [
     heading: "Behind the pulse",
     links: [
       { href: "/compare", label: "Compare models" },
+      { href: "/compare/repos", label: "Compare repos" },
       { href: "/guide", label: "Beginner's guide" },
       { href: "/about", label: "About ModelPulse" },
       { href: "/about#how-it-works", label: "How it works" },
@@ -78,7 +79,7 @@ export function Footer() {
             {COLUMNS.map(({ heading, links }) => (
               <div key={heading}>
                 <h2 className="font-semibold text-foreground">{heading}</h2>
-                <ul className={`mt-1 grid grid-cols-2 gap-x-4 ${links.length > 5 ? "" : "lg:grid-cols-1"}`}>
+                <ul className={`mt-1 grid grid-cols-2 gap-x-4 ${links.length > 6 || heading === "Dive deeper" ? "" : "lg:grid-cols-1"}`}>
                   {links.map(({ href, label }) => (
                     <li key={href}>
                       <Link href={href} className={`inline-flex min-h-10 items-center lg:min-h-7 ${quietLink}`}>{label}</Link>

@@ -1,5 +1,6 @@
 import { Types, type QueryFilter } from "mongoose";
 import type { BadgeData } from "./badge";
+import type { ComparedType } from "./compare";
 import { AI_TAGS, DAY_MS, ITEM_TYPES, SPOTTED, type AiTag, type ItemType, type Level } from "./constants";
 import { connectDb } from "./db";
 import { formatOwners } from "./display";
@@ -282,14 +283,19 @@ export async function getCards(ids: string[]): Promise<CardData[]> {
   return ids.flatMap((id) => cards.get(id) ?? []);
 }
 
-export interface ComparedModel {
+export interface ComparedItem {
+  id: string;
   slug: string;
   title: string;
+  sourceId: string;
   owners: string[];
   text: string;
   level?: Level;
   license?: string;
   params?: number;
+  /** Programming language, for repos. */
+  language?: string;
+  stars: number;
   likes: number;
   downloads: number;
   delta7d: number;
@@ -297,13 +303,15 @@ export interface ComparedModel {
   publishedAt: string;
 }
 
-/** Models for a comparison, in the order asked. Unknown and hidden ones are left out. */
-export async function getCompared(slugs: string[]): Promise<ComparedModel[]> {
+/** Models or repos for a comparison, in the order asked. Unknown and hidden ones are left out. */
+export async function getCompared(slugs: string[], type: ComparedType = "model"): Promise<ComparedItem[]> {
   if (!slugs.length) return [];
   await connectDb();
-  const found = (await Item.find({ type: "model", slug: { $in: slugs }, status: { $ne: "hidden" } })
-    .select("title slug orgOrAuthors description license params metrics trend.delta7d ai.summary ai.level publishedAt").lean()) as StoredItem[];
-  const models = new Map(found.map((item): [string, ComparedModel] => [item.slug, {
+  const found = (await Item.find({ type, slug: { $in: slugs }, status: { $ne: "hidden" } })
+    .select("title slug sourceId orgOrAuthors description license params stack metrics trend.delta7d ai.summary ai.level publishedAt").lean()) as StoredItem[];
+  const items = new Map(found.map((item): [string, ComparedItem] => [item.slug, {
+    id: String(item._id),
+    sourceId: item.sourceId,
     slug: item.slug,
     title: item.title,
     owners: item.orgOrAuthors,
@@ -311,12 +319,24 @@ export async function getCompared(slugs: string[]): Promise<ComparedModel[]> {
     level: item.ai?.level,
     license: item.license ?? undefined,
     params: item.params ?? undefined,
+    language: item.stack ?? undefined,
+    stars: item.metrics?.stars ?? 0,
     likes: item.metrics?.likes ?? 0,
     downloads: item.metrics?.downloads ?? 0,
     delta7d: item.trend?.delta7d ?? 0,
     publishedAt: item.publishedAt.toISOString(),
   }]));
-  return slugs.flatMap((slug) => models.get(slug) ?? []);
+  return slugs.flatMap((slug) => items.get(slug) ?? []);
+}
+
+/** Popular repos to compare one with: in its own field first, then any. */
+export async function getComparable(slug: string, limit = 4): Promise<Suggestion[]> {
+  await connectDb();
+  const item = await Item.findOne({ type: "repo", slug }).select("aiTags").lean();
+  if (!item) return [];
+  const lists = await Promise.all([{ tag: item.aiTags[0] }, {}].map((filters) => listItems({ type: "repo", ...filters }, undefined, limit + 1)));
+  const others = new Map(lists.flatMap(({ items }) => items).filter((other) => other.slug !== slug).map((other) => [other.slug, other]));
+  return [...others.values()].slice(0, limit).map(({ id, type, title, slug, metric, owners }) => ({ id, type, title, slug, metric, owner: formatOwners(owners) }));
 }
 
 /** An item's place among trending items of its type, in the order of the lists, with its growth. */

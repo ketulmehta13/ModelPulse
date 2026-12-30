@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { isLive, siteUrl } from "@/lib/site";
+import { HeaderSearch } from "./components/header-search";
 import { SavedLink } from "./components/save-button";
 import { VisitTracker } from "./components/use-visit";
 import { Footer } from "./footer";
@@ -37,7 +38,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               ModelPulse
             </Link>
             <Nav />
-            <div className="ml-auto flex items-center lg:gap-1"><SavedLink /><ThemeToggle /></div>
+            <div className="ml-auto flex items-center lg:gap-1"><HeaderSearch /><SavedLink /><ThemeToggle /></div>
           </div>
         </header>
         {/* Full-width bands are as wide as the window, which includes the scrollbar, so the extra is cut off. */}

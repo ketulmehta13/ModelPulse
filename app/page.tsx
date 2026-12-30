@@ -4,6 +4,7 @@ import { tagLabel, tagPath, TYPE_INFO } from "@/lib/display";
 import { cachedSpotted } from "@/lib/cached";
 import { getHome } from "@/lib/queries";
 import { pageMetadata, website } from "@/lib/seo";
+import { Icon } from "./components/icons";
 import { ItemGrid } from "./components/item-card";
 import { JsonLd } from "./components/json-ld";
 import { NewSince } from "./components/new-since";
@@ -12,7 +13,8 @@ import { SpottedList } from "./components/spotted-list";
 import { SearchForm } from "./components/search-form";
 import { Ticker } from "./components/ticker";
 import { YourTopics } from "./components/your-topics";
-import { chip, sectionTitle, textLink } from "./ui";
+import { TOOLS } from "./explore";
+import { card, chip, sectionTitle, textLink } from "./ui";
 
 // Ingest refreshes the page when it finishes; this is the fallback.
 export const revalidate = 3600;
@@ -62,6 +64,23 @@ export default async function Home() {
       {justLanded.length > 0 && <Ticker items={justLanded} />}
       <NewSince />
       <YourTopics used={tags.map(({ tag }) => tag)} />
+
+      <nav aria-labelledby="explore-title" className="mb-12">
+        <h2 id="explore-title" className={`${sectionTitle} mb-3`}>What would you like to do?</h2>
+        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          {TOOLS.map(({ href, label, text, icon }) => (
+            <li key={href}>
+              <Link href={href} className={`${card} flex h-full flex-col gap-2 p-4 sm:flex-row sm:gap-3`}>
+                <Icon name={icon} className="size-5 shrink-0 text-link" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">{label}</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">{text}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       {top.map(({ type, items }) => (
         <section key={type} className="mb-12">
