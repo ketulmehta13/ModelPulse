@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { AiTag } from "@/lib/constants";
-import { joinTopics, parseTopics } from "@/lib/filters";
+import { joinTopics, parseTopics } from "@/lib/address";
 
 // Followed topics live in this browser only, as "agents,vision".
 const KEY = "topics";

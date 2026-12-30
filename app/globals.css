@@ -141,6 +141,17 @@ body {
   }
 }
 
+/* Far down the page: the browser skips drawing it until it comes near, so slow phones show the top sooner.
+   The height is a guess for the scrollbar until then. The side padding leaves room for the cards' shadows, which are cut off at the edge. */
+.later {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1500px;
+  margin-inline: -1rem;
+  padding-inline: 1rem;
+}
+@media (min-width: 40rem) { .later { contain-intrinsic-size: auto 760px; } }
+@media (min-width: 64rem) { .later { contain-intrinsic-size: auto 560px; } }
+
 /* A light runs along the heart monitor line, which fades out at both ends. */
 .pulse-line { mask-image: linear-gradient(to right, transparent, #000 15% 85%, transparent); }
 .pulse-trace {

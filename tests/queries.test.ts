@@ -6,7 +6,8 @@ import { compareImagePath, comparePath, parseCompared, standout, versus } from "
 import { DAY_MS } from "@/lib/constants";
 import { connectDb, disconnectDb } from "@/lib/db";
 import { formatTimes, timeAgo } from "@/lib/display";
-import { parseFilters, withFilters } from "@/lib/filters";
+import { withFilters } from "@/lib/address";
+import { parseFilters } from "@/lib/filters";
 import { FRAMEWORK_GUIDES, GROUP_EXPLAINED } from "@/lib/framework-guides";
 import { FRAMEWORK_GROUPS, FRAMEWORKS } from "@/lib/frameworks";
 import { ensureIndexes, Item, MetricSnapshot } from "@/lib/models";

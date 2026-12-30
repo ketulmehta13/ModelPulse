@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { withFilters, type Filters } from "@/lib/filters";
+import { withFilters } from "@/lib/address";
+import type { Filters } from "@/lib/filters";
 import { Icon } from "./icons";
 
 /** Switches a list between the fastest growing and the newest. With `withCode` it can also be narrowed to papers with code. `keep` holds other filters to carry along. */

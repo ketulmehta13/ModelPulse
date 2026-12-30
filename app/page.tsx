@@ -83,7 +83,7 @@ export default async function Home() {
       </nav>
 
       {top.map(({ type, items }) => (
-        <section key={type} className="mb-12">
+        <section key={type} className="later mb-12">
           <div className="mb-3 flex items-baseline justify-between gap-4">
             <h2 className={sectionTitle}>Trending {TYPE_INFO[type].plural.toLowerCase()} today</h2>
             <Link href={TYPE_INFO[type].path} className={`${textLink} -my-3 shrink-0 py-3 text-sm`}>
@@ -95,7 +95,7 @@ export default async function Home() {
       ))}
 
       {spotted.length > 0 && (
-        <section className="mb-12">
+        <section className="later mb-12">
           <div className="mb-3 flex items-baseline justify-between gap-4">
             <h2 className={sectionTitle}>Spotted early</h2>
             <Link href="/spotted" className={`${textLink} -my-3 shrink-0 py-3 text-sm`}>See all<span className="sr-only"> repos we spotted early</span></Link>
@@ -106,7 +106,7 @@ export default async function Home() {
       )}
 
       {newThisWeek.length > 0 && (
-        <section className="mb-12">
+        <section className="later mb-12">
           <h2 className={`${sectionTitle} mb-3`}>New this week</h2>
           <ItemGrid items={newThisWeek} />
         </section>
