@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { cachedFrameworks } from "@/lib/cached";
+import { cache } from "react";
+import { cachedFrameworks, listPage } from "@/lib/cached";
+import { alignLines } from "@/lib/chart";
 import { compareImagePath, comparePath, MAX_COMPARED, parseCompared, shortNames, standout, versus } from "@/lib/compare";
 import { formatNumber } from "@/lib/display";
 import type { SearchParams } from "@/lib/filters";
@@ -18,9 +20,16 @@ import { pageTitle, panel, secondaryButton, sectionTitle } from "../../ui";
 
 type Props = { searchParams: Promise<SearchParams> };
 
+// The page and its metadata ask for the same repos; the database is asked once.
+const load = cache(async (asked: string) => {
+  const repos = await getCompared(parseCompared(asked), "repo");
+  const histories = await Promise.all(repos.map(({ id }) => getHistory({ id, type: "repo" })));
+  return { repos, histories, hasPicture: repos.length > 1 && alignLines(histories) !== null };
+});
+
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const slugs = parseCompared((await searchParams).r);
-  const repos = await getCompared(slugs, "repo");
+  const { repos, hasPicture } = await load(slugs.join());
   const several = repos.length > 1;
   return pageMetadata({
     title: several ? `${versus(repos)}: GitHub Star Growth | ModelPulse` : "Compare GitHub Star Growth of AI Repos | ModelPulse",
@@ -29,7 +38,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
       : "Put up to three AI repos in one chart and see which is gaining GitHub stars faster. Share the chart as a link or a picture.",
     path: "/compare/repos",
     indexable: slugs.length === 0,
-    image: several ? compareImagePath(repos.map((repo) => repo.slug)) : undefined,
+    image: hasPicture ? compareImagePath(repos.map((repo) => repo.slug)) : undefined,
   });
 }
 
@@ -76,6 +85,13 @@ async function popularPairs(): Promise<Suggested[]> {
   });
 }
 
+/** Today's top repos against each other, two by two. */
+async function trendingNow(): Promise<Suggested[]> {
+  const { items } = await listPage({ type: "repo" });
+  return [0, 2, 4].map((start) => items.slice(start, start + 2)).filter((pair) => pair.length === 2)
+    .map((pair) => ({ href: comparePath(pair.map(({ slug }) => slug), "repo"), label: pair.map(({ title }) => title).join(" vs ") }));
+}
+
 /** What to put next to one repo: other frameworks of its kind, or popular repos on the same topic. */
 async function rivals(repo: ComparedItem): Promise<Suggested[]> {
   const framework = frameworkOf(repo.sourceId);
@@ -88,12 +104,12 @@ async function rivals(repo: ComparedItem): Promise<Suggested[]> {
 
 export default async function CompareReposPage({ searchParams }: Props) {
   const asked = parseCompared((await searchParams).r);
-  const repos = await getCompared(asked, "repo");
+  const { repos, histories, hasPicture } = await load(asked.join());
   const slugs = repos.map((repo) => repo.slug);
   const names = shortNames(repos);
-  const [histories, suggested] = await Promise.all([
-    Promise.all(repos.map(({ id }) => getHistory({ id, type: "repo" }))),
+  const [suggested, trending] = await Promise.all([
     repos.length === 0 ? popularPairs() : repos.length === 1 ? rivals(repos[0]!) : [],
+    repos.length === 0 ? trendingNow() : [],
   ]);
   const image = compareImagePath(slugs);
 
@@ -115,7 +131,8 @@ export default async function CompareReposPage({ searchParams }: Props) {
           : <p className="text-sm text-muted-foreground">Three is the most. Remove one below to add another.</p>}
       </div>
 
-      {repos.length === 0 && <Suggestions title="Popular comparisons" links={suggested} />}
+      <Suggestions title="Growing fast right now" links={trending} />
+      {repos.length === 0 && <Suggestions title="Popular frameworks" links={suggested} />}
       {repos.length === 1 && (
         <>
           <p className="mt-4 text-sm text-muted-foreground">Now add a second repo to compare it with.</p>
@@ -130,9 +147,9 @@ export default async function CompareReposPage({ searchParams }: Props) {
       {repos.length > 1 && (
         <div className="mt-4 flex flex-wrap gap-3">
           <ShareLink link={siteUrl(comparePath(slugs, "repo"))} label="Share this comparison" share={{ title: versus(repos) }} />
-          <a href={image} download={`${slugs.join("-vs-").slice(0, 100)}.png`} className={`${secondaryButton} gap-2`}>
+          {hasPicture && <a href={image} download={`${slugs.join("-vs-").slice(0, 100)}.png`} className={`${secondaryButton} gap-2`}>
             <Icon name="download" className="size-4.5" />Download as a picture
-          </a>
+          </a>}
         </div>
       )}
       {repos.length > 0 && (

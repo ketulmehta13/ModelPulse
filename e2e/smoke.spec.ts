@@ -574,7 +574,9 @@ test("the growth of repos can be compared, shared and downloaded", async ({ page
 
   await page.getByRole("link", { name: "Remove langchain" }).click();
   await expect(page).toHaveURL(/\?r=sample-stacks-ragkit-repo$/);
+  await expect(page.getByRole("link", { name: "Download as a picture" })).toHaveCount(0);
   await page.goto("/compare/repos?r=nope,<script>");
+  await expect(page.getByRole("heading", { name: "Growing fast right now" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Compare repo growth");
   expect(await fitsTheScreen(page)).toBe(true);
   expect(errors).toEqual([]);
