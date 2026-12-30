@@ -98,6 +98,12 @@ grew in the last 24 hours (counted double) and 7 days, on a log scale, plus a sm
 for items under 14 days old. Scores run from 0 to 100 within each type. Growth for older
 items needs at least two runs, and becomes accurate after a week of regular runs.
 
+### History
+
+The detailed numbers of every run expire after 90 days. At the end of each run, the last value of each day is copied to
+`dailyhistories`, which is kept for good: stars for repos, likes for models, upvotes for papers. One small document holds a
+month. If a run fails, the next one fills the gap. An item's growth chart uses this history. A day is recorded only if a source returned the item that day.
+
 ### Newest
 
 `?sort=new` on `/trending`, `/models`, `/papers`, `/repos` and tag pages lists the latest first. Models need at least 3 likes

@@ -1,6 +1,6 @@
 import { connectDb, disconnectDb } from "../lib/db";
 import { env } from "../lib/env";
-import { ensureIndexes, Item, MetricSnapshot } from "../lib/models";
+import { DailyHistory, ensureIndexes, Item, MetricSnapshot } from "../lib/models";
 import { buildSample } from "./build-sample";
 
 const args = new Set(process.argv.slice(2));
@@ -21,6 +21,7 @@ async function main() {
   // Only ever removes sample items, never collected ones.
   const old = await Item.find({ $or: [{ sourceId: /^sample-/ }, { url: /^https:\/\/example\.com\// }] }).distinct("_id");
   await MetricSnapshot.deleteMany({ itemId: { $in: old } });
+  await DailyHistory.deleteMany({ itemId: { $in: old } });
   await Item.deleteMany({ _id: { $in: old } });
   if (args.has("--clear")) return console.log(`Removed ${old.length} sample items.`);
 
@@ -32,6 +33,7 @@ async function main() {
   const snapshots = sample.snapshots.filter((snapshot) => added.has(String(snapshot.itemId)));
   await Item.insertMany(items);
   await MetricSnapshot.insertMany(snapshots);
+  await DailyHistory.insertMany(sample.history.filter(({ itemId }) => added.has(String(itemId))));
   console.log(`Seeded ${items.length} sample items and ${snapshots.length} metric snapshots.`);
 }
 

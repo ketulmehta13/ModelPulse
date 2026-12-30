@@ -8,6 +8,8 @@ import { sampleItems, type SampleItem } from "./sample-items";
 const SOURCE: Record<ItemType, Source> = { model: "huggingface", paper: "arxiv", repo: "github" };
 const METRIC = { model: "downloads", paper: "upvotes", repo: "stars" } as const;
 const HISTORY_DAYS = 30;
+/** Older than any snapshot, to show what is kept for good. */
+const LONG_HISTORY_DAYS = 200;
 
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 /** The same id on every run, so re-seeding keeps links and URLs stable. */
@@ -104,5 +106,18 @@ export function buildSample(now = new Date()) {
     })),
   );
 
-  return { items, snapshots };
+  const history = sampleItems.flatMap((s) => {
+    const months = new Map<string, { itemId: Types.ObjectId; month: string; days: Record<string, number>; lastDay: Date }>();
+    for (let day = Math.min(s.ageDays, LONG_HISTORY_DAYS); day >= 0; day--) {
+      const date = daysAgo(day).toISOString();
+      const month = date.slice(0, 7);
+      const entry = months.get(month) ?? { itemId: idFor(s.key), month, days: {}, lastDay: now };
+      entry.days[date.slice(8, 10)] = metricsAt(s, day)[MAIN_METRIC[s.type]];
+      entry.lastDay = new Date(date.slice(0, 10));
+      months.set(month, entry);
+    }
+    return [...months.values()];
+  });
+
+  return { items, snapshots, history };
 }
