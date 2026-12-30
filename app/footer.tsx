@@ -14,6 +14,7 @@ const COLUMNS: { heading: string; links: FooterLink[] }[] = [
       { href: "/models", label: "Models" },
       { href: "/papers", label: "Papers" },
       { href: "/repos", label: "Repos" },
+      { href: "/frameworks", label: "Frameworks" },
       { href: "/trending", label: "Trending now" },
       { href: "/weekly", label: "Weekly digest" },
     ],

@@ -6,13 +6,14 @@ import { comparePath } from "@/lib/compare";
 import type { ItemType } from "@/lib/constants";
 import { codeUrl, formatDate, formatNumber, formatOwners, itemPath, tagLabel, TYPE_INFO } from "@/lib/display";
 import { LEVEL_EXPLAINED, METRIC_EXPLAINED, TAG_EXPLAINED, TYPE_EXPLAINED } from "@/lib/explain";
-import { findFramework, findGroup, frameworkOf, storedLanguage } from "@/lib/frameworks";
+import { findFramework, findGroup, frameworkOf, frameworkPath, languagePath, storedLanguage } from "@/lib/frameworks";
 import { getHistory, getItem, getRelated, listItems } from "@/lib/queries";
-import { breadcrumbs, itemDescription, itemJsonLd, itemTitle, pageMetadata } from "@/lib/seo";
+import { itemDescription, itemJsonLd, itemTitle, pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import { isIndexable } from "@/lib/visibility";
 import { chip, pageTitle, panel, primaryButton, secondaryButton, sectionTitle, textLink } from "../ui";
 import { TagList, TypeBadge } from "./badges";
+import { Breadcrumb } from "./breadcrumb";
 import { CanIRunIt } from "./can-i-run-it";
 import { GetBadge } from "./get-badge";
 import { GrowthChart } from "./growth-chart";
@@ -58,14 +59,14 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
 
   const framework = type === "repo" ? frameworkOf(item.sourceId) : undefined;
   const [history, related, users] = await Promise.all([
-    getHistory(item), getRelated(item), framework ? listItems({ type, framework: framework.id }, undefined, 6) : null,
+    getHistory({ id: String(item._id), type }), getRelated(item), framework ? listItems({ type, framework: framework.id }, undefined, 6) : null,
   ]);
   const language = storedLanguage(item.stack);
-  // Links to lists of similar repos: same language, same kind of framework, or same framework named.
+  // Links to similar repos: same language, same kind of framework, or same framework named.
   const lists = [
-    ...(language ? [{ name: language.name, href: `/repos?stack=${language.id}` }] : []),
-    ...(framework ? [{ name: findGroup(framework.group)!.name, href: `/repos?framework=${framework.group}` }] : []),
-    ...(item.frameworks ?? []).flatMap((id) => findFramework(id) ?? []).map(({ id, name }) => ({ name, href: `/repos?framework=${id}` })),
+    ...(language ? [{ name: language.name, href: languagePath(language.id) }] : []),
+    ...(framework ? [{ name: `${framework.name} explained`, href: frameworkPath(framework.id) }, { name: findGroup(framework.group)!.name, href: `/repos?framework=${framework.group}` }] : []),
+    ...(item.frameworks ?? []).flatMap((id) => findFramework(id) ?? []).map(({ id, name }) => ({ name, href: frameworkPath(id) })),
   ];
   const info = TYPE_INFO[type];
   const { likes = 0, downloads = 0, stars = 0, upvotes = 0 } = item.metrics ?? {};
@@ -88,16 +89,7 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
   return (
     <article className="py-6 sm:py-8">
       <JsonLd data={itemJsonLd(item)} />
-      <JsonLd data={breadcrumbs([info.plural, info.path], [item.title, itemPath(item)])} />
-      <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
-        <ol className="flex min-w-0 gap-2">
-          <li><Link href="/" className="-my-3 inline-block py-3 hover:text-foreground">Home</Link></li>
-          <li aria-hidden="true">/</li>
-          <li><Link href={info.path} className="-my-3 inline-block py-3 hover:text-foreground">{info.plural}</Link></li>
-          <li aria-hidden="true">/</li>
-          <li aria-current="page" className="truncate">{item.title}</li>
-        </ol>
-      </nav>
+      <Breadcrumb steps={[[info.plural, info.path], [item.title, itemPath(item)]]} />
 
       <header className="mt-5">
         <div className="flex flex-wrap items-center gap-2">

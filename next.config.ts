@@ -9,6 +9,8 @@ const config: NextConfig = {
       { protocol: "https", hostname: "avatars.githubusercontent.com", pathname: "/u/**" },
     ],
   },
+  // For anyone who shortens the address of a language page.
+  redirects: async () => [{ source: "/languages", destination: "/frameworks", permanent: false }],
   serverExternalPackages: ["mongoose"],
 };
 

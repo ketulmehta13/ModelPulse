@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { excerpt } from "../ingest/text";
-import { formatOwners, itemPath, tagLabel, TYPE_INFO } from "./display";
+import { codeUrl, formatOwners, itemPath, tagLabel, TYPE_INFO } from "./display";
+import { frameworkPath, type Framework } from "./frameworks";
 import type { CardData, StoredItem } from "./queries";
 import { isLive, siteUrl } from "./site";
 import { weekPath } from "./week";
@@ -86,17 +87,24 @@ export function itemJsonLd(item: StoredItem) {
   }
 }
 
-/** A digest is a list of links to item pages. */
-export const digestJsonLd = (week: string, dates: string, entries: Pick<CardData, "type" | "slug" | "title">[]) => ({
+/** A page that is mainly a list of links to other pages here. */
+export const listJsonLd = (name: string, path: string, entries: { name: string; path: string }[]) => ({
   "@type": "CollectionPage",
-  name: `Weekly AI digest, ${dates}`,
-  url: siteUrl(weekPath(week)),
+  name,
+  url: siteUrl(path),
   mainEntity: {
     "@type": "ItemList",
     itemListElement: entries.map((entry, index) => ({
-      "@type": "ListItem", position: index + 1, name: entry.title, url: siteUrl(itemPath(entry)),
+      "@type": "ListItem", position: index + 1, name: entry.name, url: siteUrl(entry.path),
     })),
   },
+});
+
+export const digestJsonLd = (week: string, dates: string, entries: Pick<CardData, "type" | "slug" | "title">[]) =>
+  listJsonLd(`Weekly AI digest, ${dates}`, weekPath(week), entries.map((entry) => ({ name: entry.title, path: itemPath(entry) })));
+
+export const frameworkJsonLd = ({ id, name, repo }: Framework, description: string) => ({
+  "@type": "SoftwareSourceCode", name, description, url: siteUrl(frameworkPath(id)), codeRepository: codeUrl(repo), sameAs: codeUrl(repo),
 });
 
 export const itemDescription = (item: StoredItem) =>

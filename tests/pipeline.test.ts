@@ -300,7 +300,7 @@ describe("history kept for good", () => {
     await MetricSnapshot.deleteMany({});
     await run(120, 500);
     const item = await Item.findOne().orFail();
-    expect((await getHistory(item, day(120))).map(({ date, value }) => [date.slice(0, 10), value]))
+    expect((await getHistory({ id: String(item._id), type: "repo" }, day(120))).map(({ date, value }) => [date.slice(0, 10), value]))
       .toEqual([["2026-01-01", 100], ["2026-01-02", 110], ["2026-05-01", 500]]);
   });
 

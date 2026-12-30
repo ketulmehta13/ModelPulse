@@ -78,6 +78,8 @@ export const FRAMEWORKS: Framework[] = [
 ];
 
 export const FRAMEWORK_REPOS = FRAMEWORKS.map((framework) => framework.repo);
+export const frameworkPath = (id: string) => `/frameworks/${id}`;
+export const languagePath = (id: Language["id"]) => `/languages/${id}`;
 export const findFramework = (id?: string): Framework | undefined => FRAMEWORKS.find((framework) => framework.id === id);
 /** The framework whose own repo this is. */
 export const frameworkOf = (sourceId: string): Framework | undefined => FRAMEWORKS.find((framework) => framework.repo === sourceId);

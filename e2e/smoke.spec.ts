@@ -189,6 +189,53 @@ test("the growth chart shows the last 30 days or everything", async ({ page }) =
   await expect(period).toHaveCount(0);
 });
 
+test("frameworks and languages have pages of their own", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+
+  await page.goto("/repos");
+  await page.getByRole("link", { name: "AI frameworks explained" }).click();
+  await expect(page).toHaveURL(/\/frameworks$/);
+  await expect(page.locator("main li h3")).toHaveCount(32);
+  await page.locator("main").getByRole("link", { name: "LangChain" }).click();
+  await expect(page).toHaveURL(/\/frameworks\/langchain$/);
+  await expect(page).toHaveTitle(/^What Is LangChain\?/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("LangChain");
+  await expect(page.getByText("130,000 stars on GitHub")).toBeVisible();
+  await expect(page.getByRole("figure", { name: "Stars over time" })).toBeVisible();
+  await page.getByRole("button", { name: "Copy command" }).click();
+  await expect(page.getByRole("button", { name: "Command copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("pip install langchain");
+
+  // Useful before ingest has found it, too.
+  await page.getByRole("link", { name: "LangGraph" }).click();
+  await expect(page.getByRole("heading", { name: "What is LangGraph?" })).toBeVisible();
+
+  await page.goto("/frameworks/langchain");
+  await page.locator("header").getByRole("link", { name: "Python" }).click();
+  await expect(page).toHaveURL(/\/languages\/python$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Trending Python AI projects");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/languages\/python$/);
+  await page.getByRole("link", { name: "Search and filter them" }).click();
+  await expect(page).toHaveURL(/\/repos\?stack=python$/);
+
+  for (const path of ["/frameworks/nope", "/languages/cobol"]) expect((await page.request.get(path)).status()).toBe(404);
+  const listed = await (await page.request.get("/sitemap-pages.xml")).text();
+  for (const path of ["/frameworks", "/frameworks/llama-cpp", "/languages/cpp"]) expect(listed).toContain(`${path}</loc>`);
+
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ["/frameworks", "/frameworks/agent-framework", "/frameworks/langchain", "/languages/typescript"]) {
+      await page.goto(path);
+      const tooWide = await page.locator("main li, main section, main nav, main pre").evaluateAll(
+        (boxes) => boxes.filter((box) => box.getBoundingClientRect().right > innerWidth - 15).length);
+      expect(tooWide, `${path} at ${width}`).toBe(0);
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
 test("an item can be shared from its page", async ({ page }) => {
   // A stand-in for the phone's share menu, which tests cannot open.
   await page.addInitScript(() => {
@@ -432,6 +479,8 @@ test("repos can be narrowed by language and framework", async ({ page }) => {
   await expect(cards).toHaveText(["ragkit"]);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("LangChain in Python");
   await about.getByRole("link", { name: "Read about LangChain" }).click();
+  await expect(page).toHaveURL(/\/frameworks\/langchain$/);
+  await page.getByRole("link", { name: "More about its repo" }).click();
   await expect(page).toHaveURL(/\/repos\/langchain-ai-langchain/);
   await expect(page.getByRole("heading", { name: "New projects that mention LangChain" })).toBeVisible();
   expect(await fitsTheScreen(page)).toBe(true);

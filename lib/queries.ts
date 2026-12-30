@@ -4,7 +4,7 @@ import { AI_TAGS, DAY_MS, ITEM_TYPES, type AiTag, type ItemType, type Level } fr
 import { connectDb } from "./db";
 import { formatOwners } from "./display";
 import { parseTopics, windowStart, type Filters } from "./filters";
-import { FRAMEWORK_REPOS, FRAMEWORKS, findFramework, findLanguage, frameworksStarting, storedLanguage, type Framework } from "./frameworks";
+import { FRAMEWORK_REPOS, FRAMEWORKS, findFramework, findLanguage, frameworkOf, frameworksStarting, storedLanguage, type Framework } from "./frameworks";
 import { findComputer, largestModel } from "./hardware";
 import { DailyHistory, Digest, Item, MetricSnapshot, type ItemData } from "./models";
 import { MAIN_METRIC } from "./scoring";
@@ -142,6 +142,13 @@ export type Suggestion = Pick<CardData, "id" | "type" | "title" | "slug" | "metr
 /** A framework's own repo, once ingest has found it. */
 export async function getFrameworkCard({ repo }: Pick<Framework, "repo">): Promise<CardData | null> {
   return (await findCards({ source: "github", sourceId: repo }, 1))[0] ?? null;
+}
+
+/** Every framework's own repo that ingest has found, by framework id. */
+export async function getFrameworks(): Promise<Record<string, CardData>> {
+  await connectDb();
+  const items = (await Item.find({ source: "github", sourceId: { $in: FRAMEWORK_REPOS }, status: "active" }).select(CARD_FIELDS).lean()) as StoredItem[];
+  return Object.fromEntries(items.map((item) => [frameworkOf(item.sourceId)!.id, toCard(item)]));
 }
 
 /** Well-known frameworks with that name, titles with a word that starts with what was typed, then everything else a search would find. */
@@ -322,7 +329,8 @@ export interface HistoryPoint {
 }
 
 /** The main metric at the end of every day we have, oldest first. The last 30 days come from the snapshots, so they are never behind. */
-export async function getHistory(item: Pick<StoredItem, "_id" | "type">, now = new Date()): Promise<HistoryPoint[]> {
+export async function getHistory({ id, type }: Pick<CardData, "id" | "type">, now = new Date()): Promise<HistoryPoint[]> {
+  const item = { _id: new Types.ObjectId(id), type };
   await connectDb();
   const [months, recent] = await Promise.all([
     DailyHistory.find({ itemId: item._id }).select("month days -_id").lean(),
