@@ -2,6 +2,7 @@ import Link from "next/link";
 import { withFilters, type Filters } from "@/lib/filters";
 import { FRAMEWORK_GROUPS, FRAMEWORKS, LANGUAGES } from "@/lib/frameworks";
 import { field, primaryButton, secondaryButton } from "../ui";
+import { MainSearch } from "./main-search";
 import { SearchBox } from "./search-box";
 
 const label = "mb-1 block text-xs text-muted-foreground";
@@ -15,10 +16,10 @@ export function RepoFilters({ filters }: { filters: Filters }) {
       <form key={`${q}${stack}${framework}`} action="/repos" className="flex flex-wrap items-end gap-3">
         {stack && <input type="hidden" name="stack" value={stack} />}
         {sort && <input type="hidden" name="sort" value={sort} />}
-        <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+        <MainSearch className="min-w-0 basis-full sm:flex-1 sm:basis-0">
           <label htmlFor="q" className={label}>Search repos</label>
           <SearchBox id="q" only="repo" defaultValue={q} placeholder="Name, topic or owner" />
-        </div>
+        </MainSearch>
         <div className="min-w-0 flex-1 sm:max-w-64">
           <label htmlFor="framework" className={label}>Framework</label>
           <select id="framework" name="framework" defaultValue={framework ?? ""} className={field}>
