@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { ItemType } from "@/lib/constants";
 import { cachedFrameworkCard, listPage } from "@/lib/cached";
 import { TYPE_INFO } from "@/lib/display";
@@ -6,7 +7,7 @@ import { TYPE_EXPLAINED } from "@/lib/explain";
 import { first, parseFilters, type Filters, type SearchParams } from "@/lib/filters";
 import { findFramework, findGroup, findLanguage, frameworkNamed } from "@/lib/frameworks";
 import { breadcrumbs, pageMetadata } from "@/lib/seo";
-import { pageTitle, panel, sectionTitle } from "../ui";
+import { pageTitle, panel, sectionTitle, textLink } from "../ui";
 import { FrameworkPanel } from "./framework-panel";
 import { GuideLink } from "./guide-link";
 import { ItemList } from "./item-list";
@@ -61,10 +62,10 @@ export async function TypePage({ type, searchParams }: { type: ItemType } & Prop
       <JsonLd data={breadcrumbs([plural, path])} />
       <h1 className={pageTitle}>{type === "repo" ? repoTitle(choice) : plural}</h1>
       <p className="mt-2 text-muted-foreground">{INTRO[type]}</p>
-      <p className="mt-2 mb-3 max-w-3xl text-sm text-muted-foreground">{TYPE_EXPLAINED[type].what} <GuideLink /></p>
+      <p className="mt-2 mb-3 max-w-3xl text-sm text-muted-foreground">{TYPE_EXPLAINED[type].what} <GuideLink />{type === "repo" && <> · <Link href="/frameworks" className={`${textLink} -my-3 inline-block py-3`}>AI frameworks explained</Link></>}</p>
       {type === "repo" && <RepoFilters filters={{ ...choice, sort }} />}
       <SortLinks path={path} keep={choice} newest={Boolean(sort)} withCode={type === "paper" ? Boolean(code) : undefined} />
-      {own && known && <FrameworkPanel name={known.name} item={own} />}
+      {own && known && <FrameworkPanel framework={known} item={own} />}
       {own && framework && shown.items.length > 0 && <h2 className={`${sectionTitle} mb-3`}>New projects that mention {known!.name}</h2>}
       {shown.items.length === 0 && (Object.values(choice).some(Boolean) ? (
         <p className={`${panel} p-6 text-center text-muted-foreground`}>{own ? "No other repos match right now." : "No repos match these filters. Try removing one."}</p>

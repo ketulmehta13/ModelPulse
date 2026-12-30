@@ -6,8 +6,10 @@ import { comparePath, parseCompared, standout } from "@/lib/compare";
 import { connectDb, disconnectDb } from "@/lib/db";
 import { timeAgo } from "@/lib/display";
 import { parseFilters, withFilters } from "@/lib/filters";
+import { FRAMEWORK_GUIDES, GROUP_EXPLAINED } from "@/lib/framework-guides";
+import { FRAMEWORK_GROUPS, FRAMEWORKS } from "@/lib/frameworks";
 import { ensureIndexes, Item, MetricSnapshot } from "@/lib/models";
-import { getBadge, getCards, getCompared, getFrameworkCard, getHistory, getHome, getIndexableItems, getItem, getNews, getRelated, getTagCounts, listItems, suggestItems } from "@/lib/queries";
+import { getBadge, getCards, getCompared, getFrameworkCard, getFrameworks, getHistory, getHome, getIndexableItems, getItem, getNews, getRelated, getTagCounts, listItems, suggestItems } from "@/lib/queries";
 import { parseIds, savedLink } from "@/lib/saved";
 import { nextVisit, parseVisit, VISIT_GAP_MS, visitText } from "@/lib/visit";
 import { isIndexable } from "@/lib/visibility";
@@ -302,7 +304,7 @@ describe("pages", () => {
   });
   it("returns one point per day, oldest first", async () => {
     const item = (await getItem("repo", "sample-stacks-ragkit-repo"))!;
-    const history = await getHistory(item);
+    const history = await getHistory({ id: String(item._id), type: item.type });
     expect(history.length).toBeGreaterThan(25);
     expect(new Set(history.map((p) => p.date)).size).toBe(history.length);
     expect(history.at(-1)!.value).toBe(item.metrics?.stars);
@@ -310,6 +312,23 @@ describe("pages", () => {
   });
   it("counts tags", async () => {
     expect((await getTagCounts()).find((t) => t.tag === "robotics")?.count).toBe(2);
+  });
+});
+
+describe("framework pages", () => {
+  it("have an explanation for every framework and group, and none left over", () => {
+    expect(Object.keys(FRAMEWORK_GUIDES).sort()).toEqual(FRAMEWORKS.map(({ id }) => id).sort());
+    expect(Object.keys(GROUP_EXPLAINED).sort()).toEqual(FRAMEWORK_GROUPS.map(({ id }) => id).sort());
+    for (const { what, when, docs } of Object.values(FRAMEWORK_GUIDES)) {
+      expect(what).toMatch(/\.$/);
+      expect(when).toMatch(/^[a-z].*\.$/);
+      expect(docs).toMatch(/^https:\/\//);
+    }
+  });
+  it("know the repos that ingest has found, by framework", async () => {
+    const found = await getFrameworks();
+    expect(Object.keys(found)).toEqual(["langchain"]);
+    expect(found.langchain).toMatchObject({ title: "langchain", metric: 130_000, stack: "Python" });
   });
 });
 

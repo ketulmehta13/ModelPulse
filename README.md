@@ -104,6 +104,12 @@ The detailed numbers of every run expire after 90 days. At the end of each run, 
 `dailyhistories`, which is kept for good: stars for repos, likes for models, upvotes for papers. One small document holds a
 month. If a run fails, the next one fills the gap. An item's growth chart uses this history. A day is recorded only if a source returned the item that day.
 
+### Framework and language pages
+
+`/frameworks`, `/frameworks/<id>` and `/languages/<id>` are made for search engines and newcomers. Their texts are written by hand in
+`lib/framework-guides.ts`; stars, growth and new projects come from the database. To add a framework, add it to `lib/frameworks.ts` and
+write its guide. A test fails if one is missing. Filtered lists such as `/repos?stack=rust` stay out of search results.
+
 ### Newest
 
 `?sort=new` on `/trending`, `/models`, `/papers`, `/repos` and tag pages lists the latest first. Models need at least 3 likes

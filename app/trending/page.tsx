@@ -115,7 +115,7 @@ export default async function TrendingPage({ searchParams }: Props) {
         </div>
       </form>
 
-      {own && known && <FrameworkPanel name={known.name} item={own} />}
+      {own && known && <FrameworkPanel framework={known} item={own} />}
       {page.items.length ? (
         <ItemList key={address} firstPage={page} filters={filters} path="/trending" />
       ) : (
