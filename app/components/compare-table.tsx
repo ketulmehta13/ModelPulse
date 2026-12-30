@@ -64,14 +64,18 @@ export function Published({ date }: { date: string }) {
   return <><time dateTime={date}>{formatDate(date)}</time><AgeNote date={date} /></>;
 }
 
-const TABS = [{ type: "model", label: "Models" }, { type: "repo", label: "Repo growth" }] as const;
+const TABS = [
+  { type: "model", label: "Models", href: "/compare" },
+  { type: "repo", label: "Repo growth", href: "/compare/repos" },
+  { type: "framework", label: "Frameworks", href: "/compare/frameworks" },
+] as const;
 
-/** Switches between the two kinds of comparison. */
-export function CompareTabs({ type }: { type: ComparedType }) {
+/** Switches between the kinds of comparison. */
+export function CompareTabs({ type }: { type: (typeof TABS)[number]["type"] }) {
   return (
-    <nav aria-label="What to compare" className="mt-5 flex gap-2">
+    <nav aria-label="What to compare" className="mt-5 flex flex-wrap gap-2">
       {TABS.map((tab) => (
-        <Link key={tab.type} href={comparePath([], tab.type)} aria-current={tab.type === type ? "page" : undefined}
+        <Link key={tab.type} href={tab.href} aria-current={tab.type === type ? "page" : undefined}
           className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium transition-colors duration-150 lg:min-h-9 ${
             tab.type === type ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"
           }`}>

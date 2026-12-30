@@ -10,7 +10,7 @@ import { parseFilters, withFilters } from "@/lib/filters";
 import { FRAMEWORK_GUIDES, GROUP_EXPLAINED } from "@/lib/framework-guides";
 import { FRAMEWORK_GROUPS, FRAMEWORKS } from "@/lib/frameworks";
 import { ensureIndexes, Item, MetricSnapshot } from "@/lib/models";
-import { getBadge, getCards, getComparable, getCompared, getFrameworkCard, getFrameworks, getHistory, getHome, getIndexableItems, getItem, getNews, getRelated, getSpotted, getTagCounts, listItems, suggestItems } from "@/lib/queries";
+import { getBadge, getBest, getCards, getComparable, getCompared, getFrameworkCard, getFrameworks, getHistory, getHome, getIndexableItems, getItem, getMentions, getNews, getRelated, getSpotted, getTagCounts, listItems, suggestItems } from "@/lib/queries";
 import { parseIds, savedLink } from "@/lib/saved";
 import { nextVisit, parseVisit, VISIT_GAP_MS, visitText } from "@/lib/visit";
 import { isIndexable } from "@/lib/visibility";
@@ -44,8 +44,8 @@ describe("listItems", () => {
       seen.push(...page.items.map((i) => i.id));
       cursor = page.next;
     } while (cursor);
-    expect(seen).toHaveLength(31);
-    expect(new Set(seen).size).toBe(31);
+    expect(seen).toHaveLength(32);
+    expect(new Set(seen).size).toBe(32);
   });
   it("filters by type, tag, license and window", async () => {
     expect(await titles({ type: "paper", tag: "rag" })).toEqual(["Retrieval That Knows When to Stop"]);
@@ -67,7 +67,7 @@ describe("listItems", () => {
     expect(parseFilters({ code: "yes" })).toEqual({});
   });
   it("lists repos by programming language and framework", async () => {
-    expect((await titles({ stack: "python" })).sort()).toEqual(["langchain", "ragkit", "router"]);
+    expect((await titles({ stack: "python" })).sort()).toEqual(["langchain", "llama_index", "ragkit", "router"]);
     expect(await titles({ stack: "rust" })).toEqual(["tinyserve"]);
     expect((await listItems({ stack: "rust" })).items[0]!.stack).toBe("Rust");
     // A framework lists what names it; a group lists the frameworks themselves.
@@ -115,7 +115,7 @@ describe("listItems", () => {
       seen.push(...page.items);
       cursor = page.next;
     } while (cursor);
-    expect(new Set(seen.map((i) => i.id)).size).toBe(31);
+    expect(new Set(seen.map((i) => i.id)).size).toBe(32);
     const dates = seen.map((i) => i.publishedAt);
     expect(dates).toEqual([...dates].sort().reverse());
 
@@ -332,6 +332,27 @@ describe("pages", () => {
   });
 });
 
+describe("best-for lists", () => {
+  it("orders by likes, leaves out what does not fit or is unknown, and counts the rest", async () => {
+    const { items, total } = await getBest("models-for-8gb-graphics-card");
+    expect(items.length).toBeGreaterThan(1);
+    expect(total).toBeGreaterThanOrEqual(items.length);
+    const likes = items.map((item) => item.metric);
+    expect(likes).toEqual([...likes].sort((a, b) => b - a));
+    expect(Math.min(...likes)).toBeGreaterThanOrEqual(20);
+    expect(items.every((item) => item.type === "model" && item.params! <= 12.2e9)).toBe(true);
+  });
+  it("finds repos too, and nothing for an unknown list", async () => {
+    const { items } = await getBest("tools-for-chatting-with-documents");
+    expect(items.map((item) => item.title)).toContain("ragkit");
+    expect(items[0]).toMatchObject({ title: "llama_index", license: "mit" });
+    expect(await getBest("nope")).toEqual({ items: [], total: 0 });
+  });
+  it("counts the projects that name each framework", async () => {
+    expect(await getMentions()).toEqual({ langchain: 2, qdrant: 1 });
+  });
+});
+
 describe("spotted early", () => {
   it("ranks small repos by how many times over they grew, and counts the others too", async () => {
     const before = await Item.find({ type: "repo" }).select("spotted metrics status").lean();
@@ -368,7 +389,7 @@ describe("framework pages", () => {
   });
   it("know the repos that ingest has found, by framework", async () => {
     const found = await getFrameworks();
-    expect(Object.keys(found)).toEqual(["langchain"]);
+    expect(Object.keys(found)).toEqual(["langchain", "llamaindex"]);
     expect(found.langchain).toMatchObject({ title: "langchain", metric: 130_000, stack: "Python" });
   });
 });

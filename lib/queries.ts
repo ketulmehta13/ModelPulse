@@ -1,5 +1,6 @@
 import { Types, type QueryFilter } from "mongoose";
 import type { BadgeData } from "./badge";
+import { BEST_FLOOR, BEST_SHOWN, findBest, withoutCopies } from "./best";
 import type { ComparedType } from "./compare";
 import { AI_TAGS, DAY_MS, ITEM_TYPES, SPOTTED, type AiTag, type ItemType, type Level } from "./constants";
 import { connectDb } from "./db";
@@ -327,6 +328,44 @@ export async function getCompared(slugs: string[], type: ComparedType = "model")
     publishedAt: item.publishedAt.toISOString(),
   }]));
   return slugs.flatMap((slug) => items.get(slug) ?? []);
+}
+
+export type BestCard = CardData & { license?: string; params?: number };
+export interface BestPage {
+  items: BestCard[];
+  /** How many matched in total. */
+  total: number;
+}
+
+/** The most liked or starred items that belong in a "best for" list. Copies of the same model count once. */
+export async function getBest(id: string): Promise<BestPage> {
+  const list = findBest(id);
+  if (!list) return { items: [], total: 0 };
+  const { tags, fits, words, also } = list.match;
+  const metric = `metrics.${MAIN_METRIC[list.type]}`;
+  const computer = findComputer(fits);
+  const conditions: QueryFilter<ItemData>[] = [{ type: list.type, status: "active", [metric]: { $gte: BEST_FLOOR[list.type] } }];
+  if (tags) conditions.push({ aiTags: { $all: tags } });
+  if (computer) conditions.push({ params: { $gt: 0, $lte: largestModel(computer) } });
+  if (words) conditions.push({ $or: [{ title: words }, { "ai.summary": words }, { description: words }, { sourceId: { $in: also ?? [] } }] });
+  await connectDb();
+  const filter = { $and: conditions };
+  const [found, total] = await Promise.all([
+    Item.find(filter).sort({ [metric]: -1, _id: -1 }).limit(BEST_SHOWN * 4).select(`${CARD_FIELDS} license params`).lean(),
+    Item.countDocuments(filter),
+  ]);
+  return { items: withoutCopies(found as StoredItem[]).slice(0, BEST_SHOWN).map((item) => ({ ...toCard(item), license: item.license ?? undefined, params: item.params ?? undefined })), total };
+}
+
+/** How many tracked repos name each well-known framework, by framework id. */
+export async function getMentions(): Promise<Record<string, number>> {
+  await connectDb();
+  const rows = await Item.aggregate<{ _id: string; count: number }>([
+    { $match: { type: "repo", status: "active", frameworks: { $exists: true }, sourceId: { $nin: FRAMEWORK_REPOS } } },
+    { $unwind: "$frameworks" },
+    { $group: { _id: "$frameworks", count: { $sum: 1 } } },
+  ]);
+  return Object.fromEntries(rows.map(({ _id, count }) => [_id, count]));
 }
 
 /** Popular repos to compare one with: in its own field first, then any. */

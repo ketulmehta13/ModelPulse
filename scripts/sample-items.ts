@@ -2,8 +2,8 @@ import type { AiTag, ItemType, Level } from "../lib/constants";
 
 /**
  * Invented items for local development. Names, numbers and summaries are made up,
- * and every sourceId starts with "sample-" so real data is never touched. The one exception is
- * LangChain: a well-known framework is recognised by its real name.
+ * and every sourceId starts with "sample-" so real data is never touched. The exceptions are
+ * LangChain and LlamaIndex: a well-known framework is recognised by its real name.
  */
 export interface SampleItem {
   key: string;
@@ -78,4 +78,5 @@ export const sampleItems: SampleItem[] = [
   repo("r-red", "sample-harbor", "refusal-lab", "Scripts for testing when models refuse harmless requests.", ["safety", "benchmark"], "intermediate", [640, 0.5, 8], { license: "mit", paper: "p-safe" }),
   repo("r-new", "sample-kitelab", "agent-notebook", "A notebook interface for watching agents work step by step.", ["agents"], "beginner", [210, 1, 1], { license: "mit", pending: true }),
   repo("r-langchain", "langchain-ai", "langchain", "Building blocks for apps that connect language models to documents and tools.", ["agents", "llm", "tooling"], "intermediate", [130000, 0.01, 1500], { language: "Python", license: "mit" }),
+  repo("r-llamaindex", "run-llama", "llama_index", "Connects language models to your own documents.", ["rag", "llm", "tooling"], "intermediate", [53000, 0.01, 1400], { language: "Python", license: "mit" }),
 ];

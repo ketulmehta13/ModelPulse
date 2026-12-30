@@ -15,6 +15,7 @@ const COLUMNS: { heading: string; links: FooterLink[] }[] = [
       { href: "/papers", label: "Papers" },
       { href: "/repos", label: "Repos" },
       { href: "/frameworks", label: "Frameworks" },
+      { href: "/best", label: "Best for…" },
       { href: "/trending", label: "Trending now" },
       { href: "/weekly", label: "Weekly digest" },
       { href: "/spotted", label: "Spotted early" },
@@ -32,6 +33,8 @@ const COLUMNS: { heading: string; links: FooterLink[] }[] = [
     links: [
       { href: "/compare", label: "Compare models" },
       { href: "/compare/repos", label: "Compare repos" },
+      { href: "/compare/frameworks", label: "Compare frameworks" },
+      { href: "/rss", label: "RSS feeds" },
       { href: "/guide", label: "Beginner's guide" },
       { href: "/about", label: "About ModelPulse" },
       { href: "/about#how-it-works", label: "How it works" },
@@ -52,7 +55,7 @@ export function Footer() {
   return (
     <footer className="footer-canvas border-t border-border text-sm text-muted-foreground">
       <div className={`${container} py-7 lg:py-8`}>
-        <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1.5fr_1.2fr]">
+        <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.2fr_1.2fr_1.6fr]">
           <div className="grid grid-cols-[1fr_auto] items-center sm:block">
             <p className="flex items-center gap-2 text-base font-semibold tracking-tight text-foreground">
               <span className="size-2 rounded-full bg-glow" aria-hidden="true" />
@@ -79,7 +82,7 @@ export function Footer() {
             {COLUMNS.map(({ heading, links }) => (
               <div key={heading}>
                 <h2 className="font-semibold text-foreground">{heading}</h2>
-                <ul className={`mt-1 grid grid-cols-2 gap-x-4 ${links.length > 6 || heading === "Dive deeper" ? "" : "lg:grid-cols-1"}`}>
+                <ul className="mt-1 grid grid-cols-2 gap-x-4">
                   {links.map(({ href, label }) => (
                     <li key={href}>
                       <Link href={href} className={`inline-flex min-h-10 items-center lg:min-h-7 ${quietLink}`}>{label}</Link>
