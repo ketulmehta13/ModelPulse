@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AI_TAGS, DAY_MS, ITEM_TYPES, type AiTag } from "./constants";
+import { findFramework, findGroup, findLanguage } from "./frameworks";
 import { findComputer } from "./hardware";
 
 export const WINDOWS = { "24h": 1, "7d": 7, "30d": 30 } as const;
@@ -26,6 +27,10 @@ const filterSchema = z.object({
   window: z.enum(["24h", "7d", "30d"]).optional().catch(undefined),
   /** Only models that a computer from lib/hardware.ts can run. */
   fits: z.string().refine((id) => Boolean(findComputer(id))).optional().catch(undefined),
+  /** Only repos in this programming language. */
+  stack: z.string().refine((id) => Boolean(findLanguage(id))).optional().catch(undefined),
+  /** Only repos that name this framework or, for a group of frameworks, the frameworks themselves. */
+  framework: z.string().refine((id) => Boolean(findFramework(id) ?? findGroup(id))).optional().catch(undefined),
   /** Only items found after this time, in milliseconds. */
   since: z.string().regex(/^\d{12,13}$/).optional().catch(undefined),
   // Trending first unless this is set.

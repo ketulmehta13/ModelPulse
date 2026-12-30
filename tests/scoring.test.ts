@@ -5,6 +5,14 @@ import { growth, rawScore, scaleByType } from "@/lib/scoring";
 const now = new Date("2026-06-15T00:00:00Z");
 const ago = (days: number) => new Date(now.getTime() - days * DAY_MS);
 
+describe("size in the score", () => {
+  const score = (delta24h: number, total: number) => rawScore({ delta24h, delta7d: delta24h, publishedAt: ago(60), now, total });
+  it("orders items without growth, but never beats growth", () => {
+    expect(score(0, 57_000)).toBeGreaterThan(score(0, 1_100));
+    expect(score(1, 10)).toBeGreaterThan(score(0, 500_000));
+  });
+});
+
 describe("growth", () => {
   const windowStart = ago(1);
   it("compares with the baseline", () => {

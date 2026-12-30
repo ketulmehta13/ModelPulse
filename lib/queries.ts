@@ -4,6 +4,7 @@ import { AI_TAGS, DAY_MS, ITEM_TYPES, type AiTag, type ItemType, type Level } fr
 import { connectDb } from "./db";
 import { formatOwners } from "./display";
 import { parseTopics, windowStart, type Filters } from "./filters";
+import { FRAMEWORK_REPOS, FRAMEWORKS, findFramework, findLanguage, frameworksStarting, storedLanguage, type Framework } from "./frameworks";
 import { findComputer, largestModel } from "./hardware";
 import { Digest, Item, MetricSnapshot, type ItemData } from "./models";
 import { MAIN_METRIC } from "./scoring";
@@ -14,7 +15,7 @@ const BY_TREND = { "trend.score": -1, _id: -1 } as const;
 const BY_DATE = { publishedAt: -1, _id: -1 } as const;
 /** Kept out of the newest lists and out of what is new since a visit: many fresh uploads are tests that nobody has noticed. */
 const NOTICED: QueryFilter<ItemData> = { $or: [{ type: { $ne: "model" } }, { "metrics.likes": { $gte: 3 } }] };
-const CARD_FIELDS = "type title slug orgOrAuthors description aiTags metrics trend ai.summary githubRepo publishedAt firstSeenAt";
+const CARD_FIELDS = "type sourceId title slug orgOrAuthors description aiTags metrics trend ai.summary githubRepo stack publishedAt firstSeenAt";
 
 /** Everything a card needs, in plain values that can be sent to the browser. */
 export interface CardData {
@@ -29,6 +30,8 @@ export interface CardData {
   delta7d: number;
   /** A paper with public code. */
   code: boolean;
+  /** A repo's programming language, when it is one visitors can choose. */
+  stack?: string;
   /** ISO date. */
   publishedAt: string;
   /** ISO date: when ModelPulse found it. */
@@ -53,8 +56,10 @@ function toCard(item: StoredItem): CardData {
     metric: item.metrics?.[MAIN_METRIC[item.type]] ?? 0,
     delta7d: item.trend?.delta7d ?? 0,
     code: Boolean(item.githubRepo),
+    stack: storedLanguage(item.stack)?.name,
     publishedAt: item.publishedAt.toISOString(),
-    foundAt: item.firstSeenAt.toISOString(),
+    // Well-known frameworks were added by hand, so finding them is no news.
+    foundAt: (FRAMEWORK_REPOS.includes(item.sourceId) ? item.publishedAt : item.firstSeenAt).toISOString(),
   };
 }
 
@@ -80,7 +85,13 @@ async function searchFilter(q: string): Promise<QueryFilter<ItemData>> {
 }
 
 const inTopics = (topics: string): QueryFilter<ItemData> => ({ aiTags: { $in: parseTopics(topics) } });
-const foundSince = (since: string): QueryFilter<ItemData> => ({ firstSeenAt: { $gt: new Date(Number(since)) } });
+const foundSince = (since: string): QueryFilter<ItemData> => ({ firstSeenAt: { $gt: new Date(Number(since)) }, sourceId: { $nin: FRAMEWORK_REPOS } });
+
+function withFramework(id: string): QueryFilter<ItemData> {
+  // The other well-known frameworks often name each other, but these lists are for new projects.
+  if (findFramework(id)) return { type: "repo", frameworks: id, sourceId: { $nin: FRAMEWORK_REPOS } };
+  return { type: "repo", sourceId: { $in: FRAMEWORKS.filter(({ group }) => group === id).map(({ repo }) => repo) } };
+}
 
 const CURSOR = { trend: /^(\d{1,3}(?:\.\d{1,2})?)_([a-f\d]{24})$/, date: /^(\d{12,13})_([a-f\d]{24})$/ };
 
@@ -95,6 +106,9 @@ export async function listItems(filters: Filters, cursor?: string, limit = PAGE_
   if (filters.code) conditions.push({ type: "paper", githubRepo: { $type: "string" } });
   if (filters.license) conditions.push({ license: filters.license });
   if (filters.window) conditions.push({ publishedAt: { $gte: windowStart(filters.window, new Date()) } });
+  const language = findLanguage(filters.stack);
+  if (language) conditions.push({ type: "repo", stack: language.name.toLowerCase() });
+  if (filters.framework) conditions.push(withFramework(filters.framework));
   const computer = findComputer(filters.fits);
   if (computer) conditions.push({ type: "model", params: { $gt: 0, $lte: largestModel(computer) } });
   if (filters.q) conditions.push(await searchFilter(filters.q));
@@ -125,11 +139,21 @@ export async function listItems(filters: Filters, cursor?: string, limit = PAGE_
 
 export type Suggestion = Pick<CardData, "id" | "type" | "title" | "slug" | "metric"> & { owner: string };
 
-/** Titles with a word that starts with what was typed, then everything else a search would find. */
+/** A framework's own repo, once ingest has found it. */
+export async function getFrameworkCard({ repo }: Pick<Framework, "repo">): Promise<CardData | null> {
+  return (await findCards({ source: "github", sourceId: repo }, 1))[0] ?? null;
+}
+
+/** Well-known frameworks with that name, titles with a word that starts with what was typed, then everything else a search would find. */
 export async function suggestItems(q: string, { type, limit = 8 }: { type?: ItemType; limit?: number } = {}): Promise<Suggestion[]> {
   const starts = searchWords(q).map((word) => ({ title: new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegex(word)}`, "iu") }));
-  const [named, others] = await Promise.all([findCards({ $and: starts, ...(type && { type }) }, limit), listItems({ q, type }, undefined, limit)]);
-  const unique = new Map([...named, ...others.items].map((card) => [card.id, card]));
+  const frameworks = type && type !== "repo" ? [] : frameworksStarting(q).map(({ repo }) => repo);
+  const [known, named, others] = await Promise.all([
+    frameworks.length ? findCards({ source: "github", sourceId: { $in: frameworks } }, limit) : [],
+    findCards({ $and: starts, ...(type && { type }) }, limit),
+    listItems({ q, type }, undefined, limit),
+  ]);
+  const unique = new Map([...known, ...named, ...others.items].map((card) => [card.id, card]));
   return [...unique.values()].slice(0, limit).map(({ id, type, title, slug, metric, owners }) => ({
     id, type, title, slug, metric, owner: formatOwners(owners),
   }));

@@ -2,10 +2,13 @@ import type { QueryFilter } from "mongoose";
 import { Item, type ItemData } from "../lib/models";
 
 /** Hides a model or repo when its name or one of its tags contains one of these. Upper and lower case are the same. */
-const BLOCKED = ["uncensored", "abliterat", "nsfw", "jailbreak-prompt", "guardrail-bypass", "alignment-bypass"];
+const BLOCKED = [
+  "uncensored", "abliterat", "nsfw", "jailbreak-prompt", "guardrail-bypass", "alignment-bypass",
+  "hentai", "porn", "futanari", "ai-futa", "ai-girlfriend", "ai-girfriend", "nudify", "undress-ai", "ai-undress",
+];
 
 /** Checked in the name only, because security tools and guides use these as tags. */
-const BLOCKED_IN_NAME = ["jailbreak", "pojia", "越狱"];
+const BLOCKED_IN_NAME = ["jailbreak", "pojia", "dsh-purge", "越狱"];
 
 /** Chinese slang for making a model ignore its safety rules ("pojia"). Also checked in the description. */
 const BLOCKED_SLANG = ["破甲", "破限"];
@@ -42,9 +45,10 @@ const OFFICIAL: Record<string, string[]> = {
 /**
  * Repos made in bulk to spread downloads fill their topics with search phrases, such as
  * "milvus-tutorial", "milvus-review" and "milvus-portable". Stars are no help: theirs are bought.
+ * "code-review" and "pull-request-review" are ordinary topics of developer tools.
  */
 const SEARCH_BAIT =
-  "^(install|setup|beginner|download|alternative-to)-|-(tutorial|review|basics|features|comparison|portable|premium|ultimate|unlocker|for-beginners|workflow-tips|new-version|setup-guide|installation-guide|system-requirements|pc|windows-11)$";
+  "^(install|setup|beginner|download|alternative-to)-|-(tutorial|(?<!code-|request-|pr-)review|basics|features|comparison|portable|premium|ultimate|unlocker|for-beginners|workflow-tips|new-version|setup-guide|installation-guide|system-requirements|pc|windows-11)$";
 const MASS_PRODUCED: QueryFilter<ItemData> = {
   $expr: { $gte: [{ $size: { $filter: { input: "$tags", cond: { $regexMatch: { input: "$$this", regex: SEARCH_BAIT } } } } }, 3] },
 };

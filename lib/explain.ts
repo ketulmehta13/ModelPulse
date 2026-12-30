@@ -53,5 +53,6 @@ export const TERMS: { term: string; text: string }[] = [
   { term: "Fine-tuning", text: "Training an existing model a little more on chosen examples, so it gets better at one job." },
   { term: "Inference", text: "Using a trained model to get an answer. This is what happens each time you send a message to a chatbot." },
   { term: "Quantized (GGUF, 4-bit)", text: "A model stored with less precise numbers, so it is smaller and fits on ordinary computers, usually with a small loss in quality." },
+  { term: "Framework", text: "Ready-made code that developers build on instead of starting from nothing. LangChain, for example, helps connect a language model to documents and tools." },
   { term: "License", text: "The rules for using something. MIT and Apache-2.0 allow almost everything, including commercial use. Others set limits, so read it first." },
 ];

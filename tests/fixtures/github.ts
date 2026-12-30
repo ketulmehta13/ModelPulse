@@ -12,6 +12,7 @@ export const repo = {
   homepage: "https://arxiv.org/abs/2611.40149",
   stargazers_count: 153,
   topics: ["diffusion"],
+  language: "Python",
   license: { key: "apache-2.0", name: "Apache License 2.0", spdx_id: "Apache-2.0" },
   created_at: "2026-12-01T00:00:00Z",
 };

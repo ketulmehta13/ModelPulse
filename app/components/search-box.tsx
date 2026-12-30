@@ -13,18 +13,20 @@ const TYPING_PAUSE_MS = 150;
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "name"> & {
   wrapperClass?: string;
+  /** Suggest only items of this type. */
+  only?: ItemType;
   /** For choosing one item instead of searching: which items to offer, and where a choice leads. */
   pick?: { type: ItemType; skip: string[]; href: (slug: string) => string };
 };
 
 /** The search field with matching items below it as you type. Without JavaScript it is a normal field. */
-export function SearchBox({ wrapperClass = "", pick, ...input }: Props) {
+export function SearchBox({ wrapperClass = "", only, pick, ...input }: Props) {
   const router = useRouter();
   const listId = useId();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const type = pick?.type;
+  const type = pick?.type ?? only;
   const hrefOf = (item: Suggestion) => pick?.href(item.slug) ?? itemPath(item);
   const [found, setFound] = useState<{ query: string; items: Suggestion[] }>();
 

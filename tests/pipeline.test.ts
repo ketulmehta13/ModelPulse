@@ -119,6 +119,7 @@ describe("runPipeline", () => {
       add("someone/Milvus"), add("milvus-io/milvus"), add("someone/milvus-notes"),
       add("bulk/anything", { tags: bait, metrics: { stars: 5000 } }),
       add("real/course", { tags: ["rag", "llm-tutorial", "python"] }),
+      add("real/reviewer", { tags: ["code-review", "ai-code-review", "pull-request-review"] }),
     ]);
     expect(await runPipeline([returning()], day(0))).toMatchObject({ blocked: 2 });
     expect((await Item.find({ status: "hidden" }).distinct("sourceId")).sort()).toEqual(["bulk/anything", "someone/Milvus"]);

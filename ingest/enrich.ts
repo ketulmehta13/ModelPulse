@@ -1,5 +1,6 @@
 import type { Types } from "mongoose";
 import { DAY_MS, ITEM_TYPES, type ItemType } from "../lib/constants";
+import { FRAMEWORK_REPOS } from "../lib/frameworks";
 import { HttpError, sleep, withRetry } from "../lib/http";
 import { QuotaError, ReplyError, type LlmProvider } from "../lib/llm";
 import { Item } from "../lib/models";
@@ -28,16 +29,21 @@ type Candidate = {
   abstract?: string | null; ai?: { contentHash: string } | null;
 };
 
-/** Highest-scoring items due for a look, taking types in turn: scores only compare within a type. */
+/**
+ * Highest-scoring items due for a look, taking types in turn: scores only compare within a type.
+ * Well-known frameworks get a turn of their own, because old projects rarely score high.
+ */
 async function candidates(now: Date, limit: number): Promise<Candidate[]> {
   const due = { $not: { $gte: new Date(now.getTime() - RECHECK_MS) } };
-  const lists = await Promise.all(ITEM_TYPES.map((type) =>
-    Item.find({ type, status: "active", "ai.generatedAt": due, "ai.checkedAt": due, aiSkippedAt: due })
+  const turns = [...ITEM_TYPES.map((type) => ({ type })), { type: "repo" as const, sourceId: { $in: FRAMEWORK_REPOS } }];
+  const lists = await Promise.all(turns.map((turn) =>
+    Item.find({ ...turn, status: "active", "ai.generatedAt": due, "ai.checkedAt": due, aiSkippedAt: due })
       .sort({ "trend.score": -1, _id: -1 })
       .limit(limit)
       .select("type sourceId title description abstract ai.contentHash")
       .lean<Candidate[]>()));
-  return Array.from({ length: limit }, (_, rank) => lists.flatMap((list) => list[rank] ?? [])).flat();
+  const inTurn = Array.from({ length: limit }, (_, rank) => lists.flatMap((list) => list[rank] ?? [])).flat();
+  return [...new Map(inTurn.map((item) => [String(item._id), item])).values()];
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 300);

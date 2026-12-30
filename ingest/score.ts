@@ -57,7 +57,7 @@ export async function scoreItems(now: Date): Promise<number> {
         growth({ current, baseline: base.get(String(item._id))?.[metric], publishedAt, windowStart });
       const delta24h = since(dayStart, dayBase);
       const delta7d = since(weekStart, weekBase);
-      return { ...item, delta24h, delta7d, raw: rawScore({ delta24h, delta7d, publishedAt, now }) };
+      return { ...item, delta24h, delta7d, raw: rawScore({ delta24h, delta7d, publishedAt, now, total: current }) };
     }),
   );
 

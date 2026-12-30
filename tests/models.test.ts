@@ -21,9 +21,9 @@ afterAll(async () => {
 });
 
 describe("models", () => {
-  it("stores every sample item, ten of each type", async () => {
-    expect(await Item.countDocuments()).toBe(30);
-    for (const type of ITEM_TYPES) expect(await Item.countDocuments({ type })).toBe(10);
+  it("stores every sample item: ten of each type and a well-known framework", async () => {
+    expect(await Item.countDocuments()).toBe(31);
+    for (const type of ITEM_TYPES) expect(await Item.countDocuments({ type })).toBe(type === "repo" ? 11 : 10);
   });
 
   it("rejects a second item with the same source id, or the same slug", async () => {

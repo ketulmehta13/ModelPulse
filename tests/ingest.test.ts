@@ -4,6 +4,8 @@ import { github } from "@/ingest/adapters/github";
 import { huggingfaceModels } from "@/ingest/adapters/huggingface-models";
 import { huggingfacePapers } from "@/ingest/adapters/huggingface-papers";
 import { dedupe } from "@/ingest/dedupe";
+import { keepRelevant, readmeIsAboutAi } from "@/ingest/relevance";
+import { FRAMEWORK_GROUPS, FRAMEWORKS, frameworkNamed, frameworksIn, frameworksStarting } from "@/lib/frameworks";
 import { fetchOnce, HttpError, withRetry } from "@/lib/http";
 import { excerpt, findArxivIds } from "@/ingest/text";
 import { labelled, unlabelled } from "./fixtures/hf-models";
@@ -90,8 +92,18 @@ describe("GitHub repos", () => {
       type: "repo", source: "github", sourceId: "xpchu/UniHDR", title: "UniHDR",
       url: "https://github.com/xpchu/UniHDR", orgOrAuthors: ["xpchu"],
       description: "Unified HDR video generation.", tags: ["diffusion"], license: "apache-2.0",
+      stack: "python", frameworks: [],
       metrics: { stars: 153 }, arxivIds: ["2611.40149"], publishedAt: new Date("2026-12-01T00:00:00Z"),
     });
+  });
+  it("notes the frameworks a repo names, but not a framework's own repo", () => {
+    expect(github.normalize({ ...repo, language: null, topics: ["ollama"], description: "Chat over your files with LangChain" })).toMatchObject({
+      stack: undefined, frameworks: ["langchain", "ollama"],
+    });
+    const naming = (sourceId: string, description: string, tags: string[] = []) => frameworksIn({ sourceId, title: "x", description, tags });
+    expect(naming("langchain-ai/langchain", "LangChain, the agent engineering platform", ["langchain"])).toEqual([]);
+    // Ordinary words and ideas that share a name don't count.
+    expect(naming("a/b", "Find a needle in a haystack with an agent framework, a mastra and mlx-like transformers")).toEqual([]);
   });
   it("skips forks, archived repos and barely used ones", () => {
     for (const change of [{ fork: true }, { archived: true }, { stargazers_count: 9 }]) {
@@ -192,5 +204,46 @@ describe("Daily Papers", () => {
     refusing(3);
     await expect(huggingfacePapers.collect()).rejects.toThrow("400");
     vi.unstubAllEnvs();
+  });
+});
+
+describe("popular repos without topics", () => {
+  const found = (name: string, description: string | null, topics: string[] = []) => ({ full_name: `o/${name}`, name, description, topics });
+  const kept = async (repos: ReturnType<typeof found>[], readmes: Record<string, string> = {}) =>
+    (await keepRelevant(repos, async (name) => readmes[name] ?? "")).map((repo) => repo.name);
+
+  it("keeps AI projects and developer tools, and drops the rest", async () => {
+    expect(await kept([
+      found("mcpfs", "MCP Filesystem Tools"),
+      found("kiri", "A container runtime with Docker compatibility"),
+      found("files", "A fast file explorer for Windows"),
+      found("tv", "Apple TV-style home for any TV", ["claude-code", "launcher"]),
+      found("image", "Official repository", ["text-to-image", "foundation-models"]),
+      found("mail", "Maintained with care, said the captain"),
+    ])).toEqual(["mcpfs", "kiri", "image"]);
+  });
+  it("reads the README when the description says too little", async () => {
+    const ai = "Point it at an app and AI studies it. A coding agent builds a copy, then the AI checks it. Works with any LLM.";
+    expect(await kept([found("craft-anything", "Understand how any software works"), found("empty", null), found("player", "Music player")], {
+      "o/craft-anything": ai, "o/empty": "", "o/player": "Plays music. Written with AI help.",
+    })).toEqual(["craft-anything"]);
+    expect(readmeIsAboutAi(`${"Plain words about music. ".repeat(80)}${ai}`)).toBe(false);
+  });
+});
+
+describe("frameworks", () => {
+  it("has unique ids and repos, and a group with members for each", () => {
+    expect(new Set(FRAMEWORKS.map(({ id }) => id)).size).toBe(FRAMEWORKS.length);
+    expect(new Set(FRAMEWORKS.map(({ repo }) => repo.toLowerCase())).size).toBe(FRAMEWORKS.length);
+    expect(FRAMEWORK_GROUPS.every(({ id }) => FRAMEWORKS.some(({ group }) => group === id))).toBe(true);
+    // Both share one address setting, so a group must never look like a framework.
+    expect(FRAMEWORK_GROUPS.some((group) => FRAMEWORKS.some(({ id }) => id === group.id))).toBe(false);
+  });
+  it("is found by name, however it is typed", () => {
+    for (const q of ["langchain", "Lang Chain", "LANGCHAIN"]) expect(frameworkNamed(q)?.id).toBe("langchain");
+    expect(frameworkNamed("llama.cpp")?.id).toBe("llama-cpp");
+    for (const q of [undefined, "", "!!", "lang", "工具"]) expect(frameworkNamed(q)).toBeUndefined();
+    expect(frameworksStarting("lang").map(({ id }) => id)).toEqual(["langchain", "langgraph", "langfuse"]);
+    expect(frameworksStarting("!")).toEqual([]);
   });
 });

@@ -8,6 +8,8 @@ export const MAIN_METRIC = { model: "likes", paper: "upvotes", repo: "stars" } a
 
 const RECENCY_DAYS = 14;
 const RECENCY_WEIGHT = 0.5;
+/** Enough to order items that grow equally, such as ones just found, and too little to outrank real growth. */
+const SIZE_WEIGHT = 0.02;
 
 /**
  * Growth inside a window. `baseline` is the oldest value we know for that window.
@@ -19,11 +21,11 @@ export function growth(input: { current: number; baseline?: number; publishedAt:
 }
 
 /** Log scale, so 10 to 100 counts as much as 100 to 1,000. The last day counts double. */
-export function rawScore(input: { delta24h: number; delta7d: number; publishedAt: Date; now: Date }): number {
+export function rawScore(input: { delta24h: number; delta7d: number; publishedAt: Date; now: Date; total?: number }): number {
   const log = (value: number) => Math.log10(1 + Math.max(0, value));
   const ageDays = Math.max(0, (input.now.getTime() - input.publishedAt.getTime()) / DAY_MS);
   const recency = RECENCY_WEIGHT * Math.max(0, 1 - ageDays / RECENCY_DAYS);
-  return 2 * log(input.delta24h) + log(input.delta7d) + recency;
+  return 2 * log(input.delta24h) + log(input.delta7d) + recency + SIZE_WEIGHT * log(input.total ?? 0);
 }
 
 /** Scales scores to 0-100 within each type, so papers can stand next to repos in mixed lists. */

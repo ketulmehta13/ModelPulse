@@ -6,7 +6,8 @@ import { comparePath } from "@/lib/compare";
 import type { ItemType } from "@/lib/constants";
 import { codeUrl, formatDate, formatNumber, formatOwners, itemPath, tagLabel, TYPE_INFO } from "@/lib/display";
 import { LEVEL_EXPLAINED, METRIC_EXPLAINED, TAG_EXPLAINED, TYPE_EXPLAINED } from "@/lib/explain";
-import { getHistory, getItem, getRelated } from "@/lib/queries";
+import { findFramework, findGroup, frameworkOf, storedLanguage } from "@/lib/frameworks";
+import { getHistory, getItem, getRelated, listItems } from "@/lib/queries";
 import { breadcrumbs, itemDescription, itemJsonLd, itemTitle, pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import { isIndexable } from "@/lib/visibility";
@@ -55,7 +56,17 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
   const item = await loadItem(type, (await params).slug);
   if (!item) notFound();
 
-  const [history, related] = await Promise.all([getHistory(item), getRelated(item)]);
+  const framework = type === "repo" ? frameworkOf(item.sourceId) : undefined;
+  const [history, related, users] = await Promise.all([
+    getHistory(item), getRelated(item), framework ? listItems({ type, framework: framework.id }, undefined, 6) : null,
+  ]);
+  const language = storedLanguage(item.stack);
+  // Links to lists of similar repos: same language, same kind of framework, or same framework named.
+  const lists = [
+    ...(language ? [{ name: language.name, href: `/repos?stack=${language.id}` }] : []),
+    ...(framework ? [{ name: findGroup(framework.group)!.name, href: `/repos?framework=${framework.group}` }] : []),
+    ...(item.frameworks ?? []).flatMap((id) => findFramework(id) ?? []).map(({ id, name }) => ({ name, href: `/repos?framework=${id}` })),
+  ];
   const info = TYPE_INFO[type];
   const { likes = 0, downloads = 0, stars = 0, upvotes = 0 } = item.metrics ?? {};
   const signed = (value: number) => `${value > 0 ? "+" : ""}${formatNumber(value)}`;
@@ -93,6 +104,9 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
           <TypeBadge type={type} />
           {item.ai && <span className={`${chip} capitalize`}>{item.ai.level}</span>}
           {item.license && <span className={chip}>License: {item.license}</span>}
+          {lists.map(({ name, href }) => (
+            <Link key={href} href={href} prefetch={false} className={`${chip} relative after:absolute after:-inset-x-1 after:-inset-y-2 hover:text-foreground`}>{name}</Link>
+          ))}
         </div>
         <h1 className={`${pageTitle} mt-3`}>{item.title}</h1>
         <p className="mt-2 text-muted-foreground">
@@ -178,6 +192,15 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
       {/* Papers have no README of their own. */}
       {type !== "paper" && <GetBadge type={type} slug={item.slug} />}
 
+      {framework && users && users.items.length > 0 && (
+        <section className="mt-10">
+          <h2 className={`${sectionTitle} mb-3`}>New projects that mention {framework.name}</h2>
+          <ItemGrid items={users.items} />
+          {users.next && (
+            <Link href={`/repos?framework=${framework.id}`} className={`${textLink} mt-3 inline-flex min-h-11 items-center text-sm`}>See all that mention {framework.name}</Link>
+          )}
+        </section>
+      )}
       {related.linked.length > 0 && (
         <section className="mt-10">
           <h2 className={`${sectionTitle} mb-3`}>Linked {type === "paper" ? "models and code" : "paper, models and code"}</h2>

@@ -7,7 +7,7 @@ import { connectDb, disconnectDb } from "@/lib/db";
 import { timeAgo } from "@/lib/display";
 import { parseFilters, withFilters } from "@/lib/filters";
 import { ensureIndexes, Item, MetricSnapshot } from "@/lib/models";
-import { getBadge, getCards, getCompared, getHistory, getHome, getIndexableItems, getItem, getNews, getRelated, getTagCounts, listItems, suggestItems } from "@/lib/queries";
+import { getBadge, getCards, getCompared, getFrameworkCard, getHistory, getHome, getIndexableItems, getItem, getNews, getRelated, getTagCounts, listItems, suggestItems } from "@/lib/queries";
 import { parseIds, savedLink } from "@/lib/saved";
 import { nextVisit, parseVisit, VISIT_GAP_MS, visitText } from "@/lib/visit";
 import { isIndexable } from "@/lib/visibility";
@@ -41,8 +41,8 @@ describe("listItems", () => {
       seen.push(...page.items.map((i) => i.id));
       cursor = page.next;
     } while (cursor);
-    expect(seen).toHaveLength(30);
-    expect(new Set(seen).size).toBe(30);
+    expect(seen).toHaveLength(31);
+    expect(new Set(seen).size).toBe(31);
   });
   it("filters by type, tag, license and window", async () => {
     expect(await titles({ type: "paper", tag: "rag" })).toEqual(["Retrieval That Knows When to Stop"]);
@@ -62,6 +62,30 @@ describe("listItems", () => {
     expect(papers.length).toBeGreaterThan(items.length);
     expect(await titles({ code: "1", type: "model" })).toEqual([]);
     expect(parseFilters({ code: "yes" })).toEqual({});
+  });
+  it("lists repos by programming language and framework", async () => {
+    expect((await titles({ stack: "python" })).sort()).toEqual(["langchain", "ragkit", "router"]);
+    expect(await titles({ stack: "rust" })).toEqual(["tinyserve"]);
+    expect((await listItems({ stack: "rust" })).items[0]!.stack).toBe("Rust");
+    // A framework lists what names it; a group lists the frameworks themselves.
+    expect((await titles({ framework: "langchain" })).sort()).toEqual(["askfirst", "ragkit"]);
+    expect(await titles({ framework: "langchain", stack: "python" })).toEqual(["ragkit"]);
+    expect(await titles({ framework: "agent-frameworks" })).toEqual(["langchain"]);
+    expect(await titles({ framework: "langchain", type: "model" })).toEqual([]);
+    expect(parseFilters({ stack: "cobol", framework: "nope" })).toEqual({});
+  });
+  it("suggests a well-known framework first", async () => {
+    expect((await suggestItems("lang"))[0]).toMatchObject({ title: "langchain", type: "repo" });
+    expect((await suggestItems("lang", { type: "model" })).every((item) => item.type === "model")).toBe(true);
+    expect((await getFrameworkCard({ repo: "langchain-ai/langchain" }))?.metric).toBe(130_000);
+    expect(await getFrameworkCard({ repo: "crewAIInc/crewAI" })).toBeNull();
+  });
+  it("does not call a framework new when ingest first finds it", async () => {
+    await Item.updateOne({ title: "langchain" }, { firstSeenAt: new Date() });
+    const since = String(Date.now() - 60_000);
+    expect(await titles({ since })).not.toContain("langchain");
+    const card = (await getFrameworkCard({ repo: "langchain-ai/langchain" }))!;
+    expect(card.foundAt).toBe(card.publishedAt);
   });
   it("lists only models of a known size that fit a computer", async () => {
     expect(await titles({ fits: "rtx-4060" })).toEqual(expect.arrayContaining(["Router-8B-Instruct", "Router-1B", "ChartReader-3B"]));
@@ -88,7 +112,7 @@ describe("listItems", () => {
       seen.push(...page.items);
       cursor = page.next;
     } while (cursor);
-    expect(new Set(seen.map((i) => i.id)).size).toBe(30);
+    expect(new Set(seen.map((i) => i.id)).size).toBe(31);
     const dates = seen.map((i) => i.publishedAt);
     expect(dates).toEqual([...dates].sort().reverse());
 
