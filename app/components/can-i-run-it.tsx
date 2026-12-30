@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { bestVersion, computerLabel, COMPUTERS, fitOf, formatGb, formatParams, memoryNeeded, VERSIONS, verdict, type Fit } from "@/lib/hardware";
-import { withFilters, type Filters } from "@/lib/filters";
+import { withFilters } from "@/lib/address";
+import type { Filters } from "@/lib/filters";
 import { field, panel, secondaryButton, sectionTitle, textLink } from "../ui";
 import { Icon } from "./icons";
 import { setComputer, useComputer } from "./use-computer";

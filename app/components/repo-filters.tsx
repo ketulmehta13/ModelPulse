@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { withFilters, type Filters } from "@/lib/filters";
+import { withFilters } from "@/lib/address";
+import type { Filters } from "@/lib/filters";
 import { FRAMEWORK_GROUPS, FRAMEWORKS, LANGUAGES } from "@/lib/frameworks";
 import { field, primaryButton, secondaryButton } from "../ui";
 import { MainSearch } from "./main-search";

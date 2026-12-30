@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { AI_TAGS, type AiTag } from "@/lib/constants";
 import { tagLabel } from "@/lib/display";
-import { parseTopics, withFilters } from "@/lib/filters";
+import { parseTopics, withFilters } from "@/lib/address";
 import type { CardData } from "@/lib/queries";
 import { panel, primaryButton, secondaryButton, sectionTitle, textLink } from "../ui";
 import { loadForYou } from "./actions";

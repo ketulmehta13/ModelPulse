@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { withFilters, type Filters } from "@/lib/filters";
+import { withFilters } from "@/lib/address";
+import type { Filters } from "@/lib/filters";
 import type { CardPage } from "@/lib/queries";
 import { secondaryButton } from "../ui";
 import { loadMoreItems } from "./actions";

@@ -1,17 +1,11 @@
 import { z } from "zod";
-import { AI_TAGS, DAY_MS, ITEM_TYPES, type AiTag } from "./constants";
+import { parseTopics } from "./address";
+import { AI_TAGS, DAY_MS, ITEM_TYPES } from "./constants";
 import { findFramework, findGroup, findLanguage } from "./frameworks";
 import { findComputer } from "./hardware";
 
 export const WINDOWS = { "24h": 1, "7d": 7, "30d": 30 } as const;
 export type Window = keyof typeof WINDOWS;
-
-/** Topics from a link or the browser, as "agents,vision": known ones only, each once, in the fixed order. */
-export function parseTopics(text: string): AiTag[] {
-  const wanted = text.split(",");
-  return AI_TAGS.filter((tag) => wanted.includes(tag));
-}
-export const joinTopics = (topics: AiTag[]) => parseTopics(topics.join(",")).join(",");
 
 // Anything unknown in the URL is ignored rather than causing an error.
 const filterSchema = z.object({
@@ -44,13 +38,6 @@ export const first = (value: string | string[] | undefined) => (Array.isArray(va
 export function parseFilters(params: unknown): Filters {
   const source = params && typeof params === "object" ? (params as SearchParams) : {};
   return filterSchema.parse(Object.fromEntries(Object.entries(source).map(([key, value]) => [key, first(value)])));
-}
-
-/** A page address with the filters that are set. */
-export function withFilters(path: string, filters: Filters, cursor?: string): string {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries({ ...filters, cursor })) if (value) query.set(key, value);
-  return query.size ? `${path}?${query}` : path;
 }
 
 export const windowStart = (window: Window, now: Date) => new Date(now.getTime() - WINDOWS[window] * DAY_MS);

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { formatCompact, itemPath, metricWord, timeAgo, TYPE_INFO } from "@/lib/display";
-import { withFilters } from "@/lib/filters";
+import { withFilters } from "@/lib/address";
 import type { CardData, News } from "@/lib/queries";
 import { panel, secondaryButton, sectionTitle, textLink } from "../ui";
 import { loadNews } from "./actions";

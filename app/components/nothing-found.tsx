@@ -3,7 +3,7 @@ import { cachedSearchWords, cachedTagCounts, listPage } from "@/lib/cached";
 import { QUESTION_MAX } from "@/lib/ask";
 import type { ItemType } from "@/lib/constants";
 import { tagLabel, tagPath, TYPE_INFO } from "@/lib/display";
-import { withFilters } from "@/lib/filters";
+import { withFilters } from "@/lib/address";
 import { otherSearches } from "@/lib/similar";
 import { chip, panel, secondaryButton, sectionTitle, textLink } from "../ui";
 import { Icon } from "./icons";
