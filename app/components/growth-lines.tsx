@@ -23,7 +23,13 @@ export function GrowthLines({ lines }: { lines: { name: string; points: HistoryP
   const histories = lines.map((line) => line.points);
   const all = alignLines(histories);
   const recent = alignLines(histories, RECENT_DAYS);
-  if (!all) return <p className="text-sm text-muted-foreground">The chart appears once these repos have two days of data in common.</p>;
+  if (!all) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        The chart needs two days of data. {lines.length > 1 ? "At least one of these repos is new here" : "This repo is new here"}, so come back tomorrow to see the first line.
+      </p>
+    );
+  }
   // The choice appears only when it changes something.
   const canChoose = recent !== null && recent.dates.length < all.dates.length;
   const { dates, total, gained } = canChoose && !showAll ? recent : all;
