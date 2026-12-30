@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { axis, type Lines } from "@/lib/chart";
+import { LIGHT_THEME } from "@/app/theme";
 import type { ItemType } from "@/lib/constants";
 import { formatCompact, formatDate, formatNumber, formatOwners, TYPE_INFO } from "@/lib/display";
 import { getItem } from "@/lib/queries";
@@ -9,10 +10,18 @@ import type { SlugParams } from "./item-page";
 
 export const shareSize = { width: 1200, height: 630 };
 
-// Share images can't read CSS variables. These are the light theme values from globals.css.
-const COLOR = { background: "#fafafa", foreground: "#18181b", muted: "#6b6b74", border: "#e4e4e7", glow: "#ff3b30" };
-const TONE: Record<ItemType, string> = { model: "#2563eb", paper: "#7c3aed", repo: "#137a39" };
-const LINE = ["#2a78d6", "#d9541e", "#0f9a69"];
+// Share images can't read CSS variables. These are the values from globals.css.
+const LIGHT = {
+  color: { background: "#fafafa", foreground: "#18181b", muted: "#6b6b74", border: "#e4e4e7", glow: "#ff3b30", chart: "#ffffff" },
+  tone: { model: "#2563eb", paper: "#7c3aed", repo: "#137a39" },
+  line: ["#2a78d6", "#d9541e", "#0f9a69"],
+};
+const DARK: typeof LIGHT = {
+  color: { background: "#0b0b0c", foreground: "#ededef", muted: "#a1a1aa", border: "#2a2a2e", glow: "#ff453a", chart: "#161618" },
+  tone: { model: "#60a5fa", paper: "#a78bfa", repo: "#4ade80" },
+  line: ["#3987e5", "#d95926", "#199e70"],
+};
+const { color: COLOR, tone: TONE, line: LINE } = LIGHT_THEME ? LIGHT : DARK;
 const CACHED = { "cache-control": "public, max-age=3600, s-maxage=86400" };
 
 export function shareImage({ title, text, label, tone = COLOR.muted, footer }: {
@@ -51,7 +60,7 @@ export function growthShareImage(names: string[], { dates, gained }: Lines) {
   const y = (value: number) => (1 - (value - min) / (max - min)) * CHART.height;
   const title = excerpt(names.join(" vs "), 80);
   return new ImageResponse(
-    <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: "100%", height: "100%", padding: "44px 60px", background: "#ffffff", color: COLOR.foreground }}>
+    <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: "100%", height: "100%", padding: "44px 60px", background: COLOR.chart, color: COLOR.foreground }}>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 26 }}>
         <div style={{ display: "flex", alignItems: "center" }}>
           <div style={{ width: 16, height: 16, borderRadius: 8, marginRight: 12, background: COLOR.glow }} />
@@ -70,7 +79,7 @@ export function growthShareImage(names: string[], { dates, gained }: Lines) {
             <path key={i} d={row.map((value, day) => `${day ? "L" : "M"}${x(day).toFixed(1)} ${y(value).toFixed(1)}`).join("")}
               fill="none" stroke={LINE[i]} strokeWidth="5" strokeLinejoin="round" strokeLinecap="round" />
           ))}
-          {gained.map((row, i) => <circle key={i} cx={CHART.width} cy={y(row.at(-1)!)} r="8" fill={LINE[i]} stroke="#ffffff" strokeWidth="3" />)}
+          {gained.map((row, i) => <circle key={i} cx={CHART.width} cy={y(row.at(-1)!)} r="8" fill={LINE[i]} stroke={COLOR.chart} strokeWidth="3" />)}
         </svg>
       </div>
       <div style={{ display: "flex", fontSize: 26 }}>

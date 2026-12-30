@@ -8,6 +8,7 @@ import { SavedLink } from "./components/save-button";
 import { VisitTracker } from "./components/use-visit";
 import { Footer } from "./footer";
 import { Nav } from "./nav";
+import { LIGHT_THEME } from "./theme";
 import { ThemeToggle } from "./theme-toggle";
 import { container } from "./ui";
 import { Analytics } from "@vercel/analytics/next";
@@ -19,14 +20,14 @@ export const metadata: Metadata = {
   robots: { index: isLive() },
 };
 
-// Dark is the default. Runs before first paint, so visitors who chose light never see a dark flash.
+// Only for the light theme, which is switched off in theme.ts. Dark is the default. This runs before first paint, so visitors who chose light never see a dark flash.
 const themeScript = `try{if(localStorage.getItem("theme")==="light")document.documentElement.classList.remove("dark")}catch{}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {LIGHT_THEME && <script dangerouslySetInnerHTML={{ __html: themeScript }} />}
       </head>
       {/* Extensions such as ColorZilla add attributes to <body> before React loads. */}
       <body suppressHydrationWarning className="flex min-h-dvh flex-col">
@@ -38,7 +39,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               ModelPulse
             </Link>
             <Nav />
-            <div className="ml-auto flex items-center lg:gap-1"><HeaderSearch /><SavedLink /><ThemeToggle /></div>
+            <div className="ml-auto -mr-3 flex items-center lg:mr-0 lg:gap-1"><HeaderSearch /><SavedLink />{LIGHT_THEME && <ThemeToggle />}</div>
           </div>
         </header>
         {/* Full-width bands are as wide as the window, which includes the scrollbar, so the extra is cut off. */}
