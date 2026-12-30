@@ -632,3 +632,22 @@ test("the site is always dark, also for visitors who once chose light", async ({
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(11, 11, 12)");
   await expect(page.getByRole("button", { name: /light and dark/ })).toHaveCount(0);
 });
+
+test("the home page shows one search at a time", async ({ page }) => {
+  const icon = page.locator('header summary[aria-label="Search"]');
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto("/");
+    await expect(page.getByRole("combobox", { name: "Search models, papers and repos" })).toBeInViewport();
+    await expect(icon).toBeHidden();
+    await page.evaluate(() => window.scrollTo(0, 1200));
+    await expect(icon).toBeVisible();
+    await icon.click();
+    await expect(page.getByRole("combobox", { name: "Search the whole site" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(icon).toBeHidden();
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Models" }).click();
+    await expect(icon).toBeVisible();
+  }
+});
