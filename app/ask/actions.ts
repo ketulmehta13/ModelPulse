@@ -20,6 +20,8 @@ export interface AskResult {
   problem?: string;
 }
 
+/** For one model, and for all of them together: the third still gets a turn when two hang. */
+const MODEL_WAIT_MS = 8_000;
 const MAX_WAIT_MS = 25_000;
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 const today = () => new Date().toISOString().slice(0, 10);
@@ -76,7 +78,7 @@ export async function askQuestion(_previous: AskResult | null, form: FormData): 
     const found = await findSources(question);
     const sources = found.map(({ title, path }) => ({ title, path }));
     if (!found.length) return { question, sources, problem: "Nothing on ModelPulse matches that yet. Try other words, or name a model, a tool or a topic." };
-    const llm = getLlm();
+    const llm = getLlm({ quick: true });
     const limit = env().ASK_DAILY_LIMIT;
     if (!llm || !limit) return { question, sources, problem: "Written answers are switched off at the moment. These pages fit your question best." };
     if (!(await within(await visitorKey(), VISITOR_LIMIT))) return { question, sources, problem: `You have had your ${VISITOR_LIMIT} written answers for today. These pages fit your question best.` };
@@ -84,7 +86,7 @@ export async function askQuestion(_previous: AskResult | null, form: FormData): 
 
     try {
       const late = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("took too long")), MAX_WAIT_MS).unref());
-      const reply = await Promise.race([llm.complete({ system: SYSTEM, prompt: askPrompt(question, found), schema: ANSWER_SCHEMA }), late]);
+      const reply = await Promise.race([llm.complete({ system: SYSTEM, prompt: askPrompt(question, found), schema: ANSWER_SCHEMA, timeoutMs: MODEL_WAIT_MS }), late]);
       const answer = readAnswer(reply.json, found.length);
       await AskAnswer.updateOne({ key }, { $set: { answer, sources, at: new Date() } }, { upsert: true });
       return { question, answer, sources };

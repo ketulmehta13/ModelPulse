@@ -15,14 +15,14 @@ export function anthropic(key: string, model: string): LlmProvider {
   return {
     name: "anthropic",
     minGapMs: 1_500,
-    async complete({ system, prompt, schema }) {
+    async complete({ system, prompt, schema, timeoutMs = 120_000 }) {
       const raw = await postJson(API, { "x-api-key": key, "anthropic-version": "2026-10-21" }, {
         model,
         max_tokens: 16_000,
         system,
         messages: [{ role: "user", content: prompt }],
         output_config: { effort: "low", format: { type: "json_schema", schema } },
-      }, 120_000);
+      }, timeoutMs);
       const reply = replySchema.parse(raw);
       const text = reply.content.filter((block) => block.type === "text").map((block) => block.text ?? "").join("");
       return { json: parseReply(text, reply.stop_reason ?? undefined, "end_turn"), model: reply.model };

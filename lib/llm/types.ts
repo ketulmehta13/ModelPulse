@@ -5,6 +5,8 @@ export interface LlmRequest {
   prompt: string;
   /** JSON Schema the reply must follow. Keep to basic keywords: providers support different ones. */
   schema: Record<string, unknown>;
+  /** How long one model may take. Set it when someone is waiting, so that the next model gets its turn. */
+  timeoutMs?: number;
 }
 
 export interface LlmReply {

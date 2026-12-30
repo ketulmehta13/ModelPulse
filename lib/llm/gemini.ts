@@ -27,13 +27,13 @@ export function gemini(key: string, model: string): LlmProvider {
   return {
     name: "gemini",
     minGapMs: 6_500,
-    async complete({ system, prompt, schema }) {
+    async complete({ system, prompt, schema, timeoutMs = 30_000 }) {
       const body = {
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema },
       };
-      const raw = await postJson(`${API}/${encodeURIComponent(model)}:generateContent`, { "x-goog-api-key": key }, body, 30_000)
+      const raw = await postJson(`${API}/${encodeURIComponent(model)}:generateContent`, { "x-goog-api-key": key }, body, timeoutMs)
         .catch((error) => { throw explain(error); });
       const { candidates: [first], modelVersion } = replySchema.parse(raw);
       const text = first?.content?.parts.filter((part) => !part.thought).map((part) => part.text ?? "").join("");

@@ -9,6 +9,7 @@ import { afterCheck, afterLook, EMPTY, isDue, isJump, parseFollow } from "@/lib/
 import { FRAMEWORK_GUIDES } from "@/lib/framework-guides";
 import { findBest } from "@/lib/best";
 import { HttpError } from "@/lib/http";
+import { getLlm } from "@/lib/llm";
 import { DailyHistory, ensureIndexes, Item, ModelPrice, MonthlyReport, SocialPost } from "@/lib/models";
 import { monthName, monthOf, monthRange } from "@/lib/month";
 import { answersCost, filterPrices, formatUsd, highlights, parsePriceFilters, pricesPath, type PriceRow } from "@/lib/prices";
@@ -120,6 +121,23 @@ describe("ask", () => {
     expect(paths(EXAMPLES[0]!)).toContain("/best/models-for-coding");
     expect(paths(EXAMPLES[2]!)).toEqual(expect.arrayContaining(["/frameworks/ollama", "/frameworks/vllm"]));
     expect(paths("weather tomorrow")).toEqual([]);
+  });
+  it("moves on to the next model when one hangs", async () => {
+    vi.stubEnv("MONGODB_URI", "mongodb://127.0.0.1/test");
+    vi.stubEnv("LLM_PROVIDER", "gemini");
+    vi.stubEnv("LLM_MODEL", "");
+    vi.stubEnv("GEMINI_API_KEY", "key");
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", (url: string, { signal }: RequestInit) => {
+      asked.push(url.split("/").pop()!);
+      if (asked.length === 1) return new Promise((_, reject) => signal!.addEventListener("abort", () => reject(signal!.reason)));
+      return Promise.resolve(Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: '{"answer":"Use Ollama [1]."}' }] } }] }));
+    });
+    const reply = await getLlm({ quick: true })!.complete({ system: "", prompt: "", schema: {}, timeoutMs: 50 });
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    expect(readAnswer(reply.json, 1)).toBe("Use Ollama [1].");
+    expect(asked).toEqual(["gemini-flash-lite-latest:generateContent", "gemini-3.1-flash-lite:generateContent"]);
   });
   it("keeps only source numbers that exist", () => {
     expect(readAnswer({ answer: "Use Ollama [1, 9]. It is easy [12]." }, 3)).toBe("Use Ollama [1]. It is easy.");
