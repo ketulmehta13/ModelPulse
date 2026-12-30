@@ -1,6 +1,7 @@
 import { connectDb, disconnectDb } from "../lib/db";
 import { env } from "../lib/env";
-import { DailyHistory, ensureIndexes, Item, MetricSnapshot } from "../lib/models";
+import { saveMonthly } from "../ingest/monthly";
+import { DailyHistory, ensureIndexes, Item, MetricSnapshot, ModelPrice } from "../lib/models";
 import { buildSample } from "./build-sample";
 
 const args = new Set(process.argv.slice(2));
@@ -23,6 +24,7 @@ async function main() {
   await MetricSnapshot.deleteMany({ itemId: { $in: old } });
   await DailyHistory.deleteMany({ itemId: { $in: old } });
   await Item.deleteMany({ _id: { $in: old } });
+  await ModelPrice.deleteMany({ key: /^sample-/ });
   if (args.has("--clear")) return console.log(`Removed ${old.length} sample items.`);
 
   const sample = buildSample();
@@ -34,6 +36,9 @@ async function main() {
   await Item.insertMany(items);
   await MetricSnapshot.insertMany(snapshots);
   await DailyHistory.insertMany(sample.history.filter(({ itemId }) => added.has(String(itemId))));
+  await ModelPrice.insertMany(sample.prices);
+  // On a real database the report belongs to ingest.
+  if (isLocal(uri)) await saveMonthly(new Date());
   console.log(`Seeded ${items.length} sample items and ${snapshots.length} metric snapshots.`);
 }
 

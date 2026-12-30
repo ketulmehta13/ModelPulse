@@ -593,7 +593,7 @@ test("every page can be found from the header, on every screen", async ({ page }
     await page.goto("/papers");
     await more.click();
     const links = panel.getByRole("link");
-    await expect(links).toHaveCount(12);
+    await expect(links).toHaveCount(16);
     // The last link can be reached, by scrolling inside the menu on a small phone.
     await links.last().scrollIntoViewIfNeeded();
     await expect(links.last()).toBeInViewport({ ratio: 1 });
@@ -710,4 +710,83 @@ test("the site can be followed with RSS", async ({ page, request, context }) => 
     if (file !== "weekly") expect(items).toBeGreaterThan(3);
   }
   expect((await request.get("/feed/nope.xml")).status()).toBe(404);
+});
+
+test("prices can be sorted and searched, and appear on the model's page", async ({ page }) => {
+  await page.goto("/prices");
+  await expect(page.getByText("Highest score", { exact: true })).toBeVisible();
+  const list = page.locator("#list li");
+  await page.getByRole("link", { name: "Cheapest" }).click();
+  await expect(page).toHaveURL(/\/prices\?sort=price$/);
+  await page.getByLabel("Model or company").fill("northlight");
+  await page.getByRole("button", { name: "Show" }).click();
+  await expect(page).toHaveURL(/q=northlight&sort=price/);
+  await expect(list).toHaveCount(1);
+  expect(await fitsTheScreen(page)).toBe(true);
+  await list.getByRole("link", { name: "Router-8B-Instruct" }).click();
+  await expect(page.getByRole("region", { name: "Use it without a strong computer" })).toContainText("score of 1,390");
+  await page.getByRole("link", { name: "Compare", exact: true }).last().click();
+  await expect(page.getByRole("row", { name: /1,000 answers through a service/ })).toContainText("About $");
+  await page.goto("/prices?q=no-such-model");
+  await expect(page.getByText("No model matches")).toBeVisible();
+});
+
+test("the stack finder gives tools for the answers", async ({ page }) => {
+  await page.goto("/stack");
+  for (const answer of ["Answers from my own documents", "Python", "I'm new to it", "On my own computer"]) await page.getByLabel(answer, { exact: true }).check();
+  await page.getByRole("button", { name: "Find my tools" }).click();
+  await expect(page).toHaveURL(/goal=documents&code=python&level=new&where=computer/);
+  const tools = page.getByRole("region", { name: "Your tools" });
+  await expect(tools.locator("ol h3")).toHaveText(["LlamaIndex", "Chroma", "Ollama"]);
+  await expect(page.getByLabel("Python", { exact: true })).toBeChecked();
+  expect(await fitsTheScreen(page)).toBe(true);
+  await tools.getByRole("link", { name: "Ollama", exact: true }).click();
+  await expect(page).toHaveURL(/\/frameworks\/ollama$/);
+});
+
+test("a question leads to pages that fit, also without the AI", async ({ page }) => {
+  await page.goto("/ask");
+  await page.getByLabel("Your question").fill("Is Ollama or vLLM easier?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  const answer = page.getByRole("region", { name: "Answer" });
+  await expect(answer).toContainText("switched off");
+  await expect(answer.getByRole("link", { name: "Ollama" })).toHaveAttribute("href", "/frameworks/ollama");
+  await page.getByRole("button", { name: "How can I ask questions about my own PDFs?" }).click();
+  await expect(answer.getByRole("heading", { level: 2 })).toHaveText("How can I ask questions about my own PDFs?");
+  await expect(answer.getByRole("link", { name: /chatting with your documents/ })).toBeVisible();
+  expect(await fitsTheScreen(page)).toBe(true);
+});
+
+test("the monthly report shows the month and can be shared", async ({ page }) => {
+  await page.goto("/monthly");
+  await expect(page).toHaveURL(/\/monthly\/20\d\d-\d\d$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^The state of AI in \w+ 20\d\d$/);
+  await expect(page.getByRole("heading", { name: "What grew most" })).toBeVisible();
+  expect(await fitsTheScreen(page)).toBe(true);
+  const image = await page.request.get(`${new URL(page.url()).pathname}/image`);
+  expect(image.headers()["content-type"]).toBe("image/png");
+  expect((await page.request.get("/monthly/2020-01")).status()).toBe(404);
+});
+
+test("a saved item that jumps gets a dot until the list is opened", async ({ page }) => {
+  await page.goto("/models");
+  await page.locator("main li", { hasText: "Router-8B-Instruct" }).first().getByRole("button", { name: /^Save / }).click();
+  await expect.poll(() => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("follow") ?? "{}").seen ?? {}).length)).toBe(1);
+  const bookmark = page.getByRole("banner").getByRole("link", { name: /^Saved items, 1/ });
+  await expect(bookmark).toHaveAccessibleName("Saved items, 1");
+
+  // As if it had half its likes when they looked two days ago.
+  await page.evaluate(() => {
+    const follow = JSON.parse(localStorage.getItem("follow")!);
+    for (const id in follow.seen) follow.seen[id] = [Math.round(follow.seen[id][0] / 2), Date.now() - 2.5 * 86_400_000];
+    localStorage.setItem("follow", JSON.stringify({ ...follow, checked: 0 }));
+  });
+  await page.reload();
+  await expect(bookmark).toHaveAccessibleName("Saved items, 1, 1 jumped since you last looked");
+  await bookmark.click();
+  const news = page.getByRole("region", { name: "Since you last looked" });
+  await expect(news).toContainText("Jumped");
+  await expect(news).toContainText("2 days ago");
+  await expect(bookmark).toHaveAccessibleName("Saved items, 1");
+  expect(await fitsTheScreen(page)).toBe(true);
 });

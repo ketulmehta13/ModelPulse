@@ -1,15 +1,19 @@
+import { AskAnswer, AskCount } from "./ask";
 import { DailyHistory } from "./daily-history";
 import { Digest } from "./digest";
 import { IngestRun } from "./ingest-run";
 import { Item } from "./item";
 import { MetricSnapshot } from "./metric-snapshot";
+import { ModelPrice } from "./model-price";
+import { MonthlyReport } from "./monthly-report";
+import { SocialPost } from "./social-post";
 
-export { DailyHistory, Digest, IngestRun, Item, MetricSnapshot };
+export { AskAnswer, AskCount, DailyHistory, Digest, IngestRun, Item, MetricSnapshot, ModelPrice, MonthlyReport, SocialPost };
 export type { ItemData, ItemDoc } from "./item";
 export type { MetricSnapshotData } from "./metric-snapshot";
 export type { IngestRunData } from "./ingest-run";
 
 /** Automatic index building is off, so scripts that write call this first. */
 export async function ensureIndexes() {
-  await Promise.all([Item, MetricSnapshot, DailyHistory, IngestRun, Digest].map((model) => model.createIndexes()));
+  await Promise.all([Item, MetricSnapshot, DailyHistory, IngestRun, Digest, ModelPrice, MonthlyReport, SocialPost, AskCount, AskAnswer].map((model) => model.createIndexes()));
 }

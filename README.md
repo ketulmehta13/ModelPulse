@@ -9,7 +9,7 @@ with a plain-English summary on every item.
 flowchart LR
   sources["Hugging Face, arXiv, GitHub"] --> ingest
   subgraph actions["GitHub Actions, every 2 hours"]
-    ingest["Collect, merge, link, score"] --> ai["AI summaries"] --> digest["Weekly digest"]
+    ingest["Collect, merge, link, score"] --> ai["AI summaries"] --> digest["Weekly digest, monthly report, prices"]
   end
   digest --> db[("MongoDB Atlas")]
   db --> site["Next.js site on Vercel"]
@@ -41,6 +41,7 @@ The first `db:dev` or `test` run may download MongoDB, which can take a few minu
 | `npm run build` | Production build |
 | `npm run db:dev` | Start a local MongoDB on port 27027 |
 | `npm run ingest` | Collect real data now (`-- --only huggingface-models` for one source, `-- --only summaries` for just the AI step) |
+| `npm run social:preview` | Show what would be posted on social networks now. Sends nothing |
 | `npm run seed` | Add or refresh the sample items |
 | `npm run seed:clear` | Remove the sample items |
 | `npm test` | Unit and database tests |
@@ -128,6 +129,23 @@ Every run saves the week's ten fastest-growing items of each type, out of those 
 Weeks run Monday to Sunday in UTC. When a week ends its list and growth numbers stay as they were.
 `/weekly` leads to the newest one.
 
+### Monthly report
+
+`ingest/monthly.ts` writes `/monthly/2026-12` once a day during the month, and in every run on its last day. After that it stays as it was.
+Growth comes from `dailyhistories`: items published that month count from zero, older ones from the end of the month before.
+
+### Prices and scores
+
+`ingest/prices.ts` fetches two public lists once a day into `modelprices`: prices from OpenRouter, and scores from Arena's dataset on
+Hugging Face (CC BY 4.0, credited on `/prices`). They are matched by name, and only when the version is certain; otherwise the page says
+"Not tested". If a list can't be fetched, the old numbers stay and the run still succeeds.
+
+### Social posts
+
+`ingest/social.ts` posts the top model, paper and repo once a day, in the first run after 13:00 UTC, to every network whose two keys are set
+(see `.env.example`): Bluesky, Mastodon and Telegram. Without keys nothing is posted. An item isn't repeated for 14 days. A post is
+recorded before it is sent, so a day is never posted twice.
+
 ### Adding a source
 
 1. Read the source's API docs and terms. Use its API, never its web pages.
@@ -166,6 +184,20 @@ where GitHub pauses schedules after 60 days without a commit; the Actions tab ha
 The bookmark on a card stores the item's id in the visitor's browser (`localStorage`), so there are no accounts and nothing
 about visitors is kept in the database. `/saved` loads the current cards for those ids. "Copy my list link" puts the ids after the `#`
 of the address, which opens the list on another device.
+
+Saving is also following. The browser remembers each item's number from the last time the list was opened, and asks for the new ones about once an hour.
+When one grew by a tenth or more (`JUMP` in `lib/follow.ts`), the bookmark in the header gets a red dot, and `/saved` shows what grew.
+
+## Stack finder
+
+`/stack` asks four questions and names the frameworks that fit. The rules are written by hand in `lib/stack-finder.ts`; the answers are in the address.
+
+## Ask
+
+`/ask` finds matching items, framework guides, "best for" lists and prices, and lets the AI answer from those only, with source numbers. Without a key,
+or when a limit is reached, visitors get the matching pages. It needs the AI key in the site's own settings (Vercel), not only in GitHub.
+One visitor gets 5 answers a day and all visitors together `ASK_DAILY_LIMIT`. Visitors are counted by a hash that changes every day,
+and an answer is kept for a day under a hash of its question.
 
 ## New since your last visit
 
@@ -252,6 +284,8 @@ so add a new page there.
 | `LLM_PROVIDER` | no | `gemini` (default), `groq` or `anthropic` |
 | `LLM_MODEL` | no | Replaces the default models; several can be separated by commas |
 | `GEMINI_API_KEY` / `GROQ_API_KEY` / `ANTHROPIC_API_KEY` | for summaries | Key for the chosen provider |
+| `ASK_DAILY_LIMIT` | no | Most questions the AI answers on `/ask` per day, default 30 |
+| `BLUESKY_...`, `MASTODON_...`, `TELEGRAM_...` | no | Two keys per network for the daily post |
 | `AI_DAILY_LIMIT` | no | Most summaries written per day, default 50 |
 
 ## Layout

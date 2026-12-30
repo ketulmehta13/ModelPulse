@@ -9,6 +9,7 @@ import { loadSavedItems } from "../components/actions";
 import { ItemGrid } from "../components/item-card";
 import { ShareLink } from "../components/share-link";
 import { addSaved, removeSaved, useSaved } from "../components/use-saved";
+import { SinceLook } from "./since-look";
 import { panel, primaryButton, secondaryButton } from "../ui";
 
 const onHashChange = (listener: () => void) => {
@@ -47,7 +48,7 @@ function OwnList({ saved }: { saved: string[] }) {
     return (
       <div className={`${panel} mt-6 p-6 text-center`}>
         <p className="font-semibold">Nothing saved yet</p>
-        <p className="mt-1 mb-4 text-muted-foreground">Tap the bookmark on any model, paper or repo to keep it here. No sign-up needed.</p>
+        <p className="mt-1 mb-4 text-muted-foreground">Tap the bookmark on any model, paper or repo to keep it here. We mark it when it suddenly grows. No sign-up needed.</p>
         <Link href="/trending" className={primaryButton}>Browse trending</Link>
       </div>
     );
@@ -75,6 +76,7 @@ function OwnList({ saved }: { saved: string[] }) {
           <button type="button" onClick={() => removeSaved(gone)} className="cursor-pointer py-3 text-link hover:underline">Remove from my list</button>
         </p>
       )}
+      {!loading && !failed && saved.length > 0 && <SinceLook items={cards.filter((card) => saved.includes(card.id))} />}
       <Cards cards={cards} loading={loading} failed={failed} retry={retry} />
     </>
   );

@@ -120,5 +120,17 @@ export function buildSample(now = new Date()) {
     return [...months.values()];
   });
 
-  return { items, snapshots, history };
+  const price = (owner: string, name: string, input: number, output: number, score?: number, huggingfaceId?: string) => ({
+    key: `sample-${owner}/${name}`.toLowerCase(), name, maker: owner, huggingfaceId, input, output, context: 128_000, releasedAt: daysAgo(20),
+    ...(score && { score, codingScore: score + 12, votes: 5_000, scoredAt: daysAgo(1) }), updatedAt: now,
+  });
+  const prices = [
+    price("Bigco", "Closed-Max", 10, 50, 1520),
+    price("Bigco", "Closed-Mini", 0.4, 1.6, 1485),
+    price("Northlight", "Router-8B-Instruct", 0.05, 0.1, 1390, "sample-northlight/Router-8B-Instruct"),
+    price("Kitelab", "AskFirst-70B", 0.6, 2.4, 1450, "sample-kitelab/AskFirst-70B"),
+    price("Newlab", "Untested-1", 0.02, 0.06),
+  ];
+
+  return { items, snapshots, history, prices };
 }

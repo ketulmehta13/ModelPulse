@@ -5,7 +5,8 @@ import { comparePath, MAX_COMPARED, parseCompared, standout, versus } from "@/li
 import { formatNumber, TYPE_INFO } from "@/lib/display";
 import type { SearchParams } from "@/lib/filters";
 import { formatGb, memoryNeeded, VERSIONS } from "@/lib/hardware";
-import { getCompared, type ComparedItem } from "@/lib/queries";
+import { answersCost, formatUsd } from "@/lib/prices";
+import { getCompared, getCosts, type ComparedItem, type ModelCost } from "@/lib/queries";
 import { breadcrumbs, pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import { AddItem } from "../components/add-item";
@@ -30,7 +31,8 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 const signed = (value: number) => `${value > 0 ? "+" : ""}${formatNumber(value)}`;
 
-function ModelTable({ models }: { models: ComparedItem[] }) {
+function ModelTable({ models, costs }: { models: ComparedItem[]; costs: Record<string, ModelCost> }) {
+  const known = models.map(({ sourceId }) => costs[sourceId]);
   const memory = models.map(({ params }) => (params ? memoryNeeded(params, VERSIONS[0]) : undefined));
   const highest = (pick: (model: ComparedItem) => number, label: string) => ({ index: standout(models.map(pick), "high"), label });
   return (
@@ -39,6 +41,14 @@ function ModelTable({ models }: { models: ComparedItem[] }) {
       <CompareRow name="Runs on your computer?" items={models} cells={models.map((model) => <RunsOn key={model.slug} params={model.params} />)} />
       <CompareRow name="Smallest memory needed" items={models} best={{ index: standout(memory, "low"), label: "Lowest" }}
         cells={memory.map((gb) => (gb === undefined ? "Size unknown" : `About ${formatGb(gb)}`))} />
+      {known.some(Boolean) && (
+        <CompareRow name="1,000 answers through a service" items={models} best={{ index: standout(known.map((cost) => cost && answersCost(cost)), "low"), label: "Cheapest" }}
+          cells={known.map((cost) => (cost ? `About ${formatUsd(answersCost(cost))}` : "No price known"))} />
+      )}
+      {known.some((cost) => cost?.score) && (
+        <CompareRow name="Score from people" items={models} best={{ index: standout(known.map((cost) => cost?.score), "high"), label: "Highest" }}
+          cells={known.map((cost) => (cost?.score ? formatNumber(cost.score) : "Not tested"))} />
+      )}
       <CompareRow name={`${TYPE_INFO.model.metric}, last 7 days`} items={models} best={highest((model) => model.delta7d, "Fastest")} cells={models.map((model) => signed(model.delta7d))} />
       <CompareRow name="Likes" items={models} best={highest((model) => model.likes, "Most")} cells={models.map((model) => formatNumber(model.likes))} />
       <CompareRow name="Downloads (30 days)" items={models} best={highest((model) => model.downloads, "Most")} cells={models.map((model) => formatNumber(model.downloads))} />
@@ -53,6 +63,7 @@ export default async function ComparePage({ searchParams }: Props) {
   const asked = parseCompared((await searchParams).m);
   const models = await getCompared(asked);
   const slugs = models.map((model) => model.slug);
+  const costs = await getCosts(models.map(({ sourceId }) => sourceId));
   const top = models.length ? [] : (await listPage({ type: "model" })).items.slice(0, MAX_COMPARED);
 
   return (
@@ -76,9 +87,9 @@ export default async function ComparePage({ searchParams }: Props) {
       {models.length ? (
         <>
           {models.length === 1 && <p className="mt-4 text-sm text-muted-foreground">Now add a second model to compare it with.</p>}
-          <ModelTable models={models} />
+          <ModelTable models={models} costs={costs} />
           <p className="mt-4 max-w-3xl text-sm text-muted-foreground">
-            This compares size, popularity and license. It does not measure which model gives better answers. Memory is an estimate for the 4-bit version.
+            Memory is an estimate for the 4-bit version. Likes and downloads show popularity, not quality. <Link href="/prices" className={textLink}>Prices and scores</Link> are known for some models only, and that page explains them.
           </p>
         </>
       ) : (

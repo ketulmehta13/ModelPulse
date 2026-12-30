@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import type { Filters } from "./filters";
-import { getBest, getFrameworkCard, getFrameworks, getLicenses, getMentions, getSpotted, getTagCounts, listItems, type CardPage } from "./queries";
+import { getBest, getFrameworkCard, getFrameworks, getLicenses, getMentions, getPrices, getSpotted, getTagCounts, listItems, type CardPage } from "./queries";
 
 // Ingest clears these through /api/revalidate; the hour is the fallback.
 const HOUR = { revalidate: 3600 };
@@ -11,6 +11,7 @@ export const cachedTagCounts = unstable_cache(getTagCounts, ["tag-counts"], HOUR
 export const cachedFrameworkCard = unstable_cache(getFrameworkCard, ["framework-card"], HOUR);
 export const cachedSpotted = unstable_cache(getSpotted, ["spotted"], HOUR);
 export const cachedBest = unstable_cache(getBest, ["best"], HOUR);
+export const cachedPrices = unstable_cache(getPrices, ["prices"], HOUR);
 export const cachedMentions = unstable_cache(getMentions, ["mentions"], HOUR);
 export const cachedFrameworks = unstable_cache(getFrameworks, ["frameworks"], HOUR);
 

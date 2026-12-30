@@ -7,7 +7,7 @@ import { SPOTTED, type ItemType } from "@/lib/constants";
 import { codeUrl, formatDate, formatNumber, formatOwners, formatTimes, itemPath, metricWord, tagLabel, TYPE_INFO } from "@/lib/display";
 import { LEVEL_EXPLAINED, METRIC_EXPLAINED, TAG_EXPLAINED, TYPE_EXPLAINED } from "@/lib/explain";
 import { findFramework, findGroup, frameworkOf, frameworkPath, languagePath, storedLanguage } from "@/lib/frameworks";
-import { getHistory, getItem, getRelated, listItems } from "@/lib/queries";
+import { getCosts, getHistory, getItem, getRelated, listItems } from "@/lib/queries";
 import { itemDescription, itemJsonLd, itemTitle, pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import { isIndexable } from "@/lib/visibility";
@@ -15,6 +15,7 @@ import { chip, pageTitle, panel, primaryButton, secondaryButton, sectionTitle, t
 import { TagList, TypeBadge } from "./badges";
 import { Breadcrumb } from "./breadcrumb";
 import { CanIRunIt } from "./can-i-run-it";
+import { CostPanel } from "./cost-panel";
 import { GetBadge } from "./get-badge";
 import { GrowthChart } from "./growth-chart";
 import { GuideLink } from "./guide-link";
@@ -58,10 +59,12 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
   if (!item) notFound();
 
   const framework = type === "repo" ? frameworkOf(item.sourceId) : undefined;
-  const [history, related, users] = await Promise.all([
+  const [history, related, users, costs] = await Promise.all([
     getHistory({ id: String(item._id), type }), getRelated(item), framework ? listItems({ type, framework: framework.id }, undefined, 6) : null,
+    type === "model" ? getCosts([item.sourceId]) : null,
   ]);
   const language = storedLanguage(item.stack);
+  const cost = costs?.[item.sourceId];
   // Links to similar repos: same language, same kind of framework, or same framework named.
   const lists = [
     ...(language ? [{ name: language.name, href: languagePath(language.id) }] : []),
@@ -145,6 +148,7 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
       </section>
 
       {type === "model" && <CanIRunIt params={item.params} />}
+      {cost && <CostPanel cost={cost} />}
 
       <section aria-label="Popularity" className="mt-6">
         {/* On phones an odd number of boxes would leave a gap, so the first one gets a full row. */}
