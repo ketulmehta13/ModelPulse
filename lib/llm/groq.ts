@@ -17,12 +17,12 @@ export function groq(key: string, model: string): LlmProvider {
   return {
     name: "groq",
     minGapMs: 2_500,
-    async complete({ system, prompt, schema }) {
+    async complete({ system, prompt, schema, timeoutMs = 60_000 }) {
       const raw = await postJson(API, { authorization: `Bearer ${key}` }, {
         model,
         messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
         response_format: { type: "json_schema", json_schema: { name: "reply", strict: true, schema } },
-      }, 60_000);
+      }, timeoutMs);
       const reply = replySchema.parse(raw);
       const { finish_reason, message } = reply.choices[0]!;
       return { json: parseReply(message.content ?? undefined, finish_reason ?? undefined, "stop"), model: reply.model };
