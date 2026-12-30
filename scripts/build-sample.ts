@@ -96,6 +96,7 @@ export function buildSample(now = new Date()) {
       publishedAt: daysAgo(s.ageDays),
       firstSeenAt: daysAgo(s.ageDays),
       lastSeenAt: now,
+      spotted: s.type === "repo" ? { at: daysAgo(Math.min(s.ageDays, LONG_HISTORY_DAYS)), stars: valueAt(s, s.ageDays) } : undefined,
       status: "active" as const,
     };
   });

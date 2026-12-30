@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { comparePath } from "@/lib/compare";
-import type { ItemType } from "@/lib/constants";
-import { codeUrl, formatDate, formatNumber, formatOwners, itemPath, tagLabel, TYPE_INFO } from "@/lib/display";
+import { SPOTTED, type ItemType } from "@/lib/constants";
+import { codeUrl, formatDate, formatNumber, formatOwners, formatTimes, itemPath, metricWord, tagLabel, TYPE_INFO } from "@/lib/display";
 import { LEVEL_EXPLAINED, METRIC_EXPLAINED, TAG_EXPLAINED, TYPE_EXPLAINED } from "@/lib/explain";
 import { findFramework, findGroup, frameworkOf, frameworkPath, languagePath, storedLanguage } from "@/lib/frameworks";
 import { getHistory, getItem, getRelated, listItems } from "@/lib/queries";
@@ -156,6 +156,13 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
             <GrowthChart points={history} type={type} metric={info.metric} />
           ) : (
             <p className="text-sm text-muted-foreground">The growth chart appears once there are two days of data.</p>
+          )}
+          {item.spotted && !framework && stars > item.spotted.stars && (
+            <p className="mt-4 border-t border-border pt-4 text-sm">
+              We first listed it on {formatDate(item.spotted.at)} with {formatNumber(item.spotted.stars)} {metricWord("repo", item.spotted.stars)}.
+              {stars >= item.spotted.stars * SPOTTED.times && <> It has grown <strong className="font-semibold">{formatTimes(stars, item.spotted.stars)}</strong> since.</>}{" "}
+              <Link href="/spotted" className={`${textLink} -my-3 inline-block py-3`}>See what we spotted early</Link>
+            </p>
           )}
         </div>
       </section>

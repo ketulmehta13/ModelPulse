@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { tagLabel, tagPath, TYPE_INFO } from "@/lib/display";
+import { cachedSpotted } from "@/lib/cached";
 import { getHome } from "@/lib/queries";
 import { pageMetadata, website } from "@/lib/seo";
 import { ItemGrid } from "./components/item-card";
 import { JsonLd } from "./components/json-ld";
 import { NewSince } from "./components/new-since";
 import { PulseLine } from "./components/pulse-line";
+import { SpottedList } from "./components/spotted-list";
 import { SearchForm } from "./components/search-form";
 import { Ticker } from "./components/ticker";
 import { YourTopics } from "./components/your-topics";
@@ -23,6 +25,7 @@ export const metadata = pageMetadata({
 
 export default async function Home() {
   const { top, newThisWeek, tags, justLanded } = await getHome();
+  const spotted = (await cachedSpotted()).items.slice(0, 3);
   return (
     <>
       <JsonLd data={website()} />
@@ -71,6 +74,17 @@ export default async function Home() {
           {items.length ? <ItemGrid items={items} /> : <p className="text-muted-foreground">Nothing here yet. Check back after the next update.</p>}
         </section>
       ))}
+
+      {spotted.length > 0 && (
+        <section className="mb-12">
+          <div className="mb-3 flex items-baseline justify-between gap-4">
+            <h2 className={sectionTitle}>Spotted early</h2>
+            <Link href="/spotted" className={`${textLink} -my-3 shrink-0 py-3 text-sm`}>See all<span className="sr-only"> repos we spotted early</span></Link>
+          </div>
+          <p className="mb-3 text-sm text-muted-foreground">Projects we listed while they were still small, and how far they have grown since.</p>
+          <SpottedList items={spotted} />
+        </section>
+      )}
 
       {newThisWeek.length > 0 && (
         <section className="mb-12">

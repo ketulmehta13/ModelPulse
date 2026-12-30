@@ -9,6 +9,12 @@ export const TYPE_INFO: Record<ItemType, { label: string; plural: string; path: 
 /** "likes", or "like" for exactly one. */
 export const metricWord = (type: ItemType, count: number) => TYPE_INFO[type].metric.toLowerCase().slice(0, count === 1 ? -1 : undefined);
 
+/** How many times over a number grew: "4.3×". Rounded down, so it never claims more than is true. */
+export function formatTimes(now: number, then: number): string {
+  const times = now / Math.max(1, then);
+  return `${times < 10 ? (Math.floor(times * 10) / 10).toFixed(1) : formatNumber(Math.floor(times))}×`;
+}
+
 export const itemPath = (item: { type: ItemType; slug: string }) => `${TYPE_INFO[item.type].path}/${item.slug}`;
 export const codeUrl = (githubRepo: string) => `https://github.com/${githubRepo}`;
 export const tagPath = (tag: AiTag) => `/tag/${tag}`;

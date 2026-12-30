@@ -322,6 +322,42 @@ describe("history kept for good", () => {
   });
 });
 
+describe("repos that were listed earlier", () => {
+  const named = (name: string, stars: number) => ({ ...repo, name, full_name: `org/${name}`, stargazers_count: stars, homepage: null, created_at: day(-100).toISOString() });
+  const stored = (name: string) => Item.findOne({ sourceId: `org/${name}` }).orFail().lean();
+
+  it("are asked for again once a day after the searches drop them", async () => {
+    const byIds = vi.fn(async (ids: string[]) => ids.map((id) => named(id.slice(4), 150)));
+    const run = (at: number, ...repos: unknown[]) => runPipeline([{ ...github, collect: async () => repos, collectByIds: byIds }], day(at));
+    await run(0, named("kept", 100), named("seen", 100));
+    expect((await run(0.5, named("seen", 101))).rechecked).toBe(0);
+    expect((await run(1, named("seen", 102))).rechecked).toBe(1);
+    expect(byIds.mock.calls).toEqual([[["org/kept"]]]);
+    expect(await stored("kept")).toMatchObject({ metrics: { stars: 150 }, lastSeenAt: day(1), trend: { delta24h: 50 } });
+  });
+
+  it("don't get a second page when they are renamed, and go stale when they are gone", async () => {
+    const run = (at: number, ...repos: unknown[]) => runPipeline([{ ...github, collect: async () => repos, collectByIds: async () => [named("new-name", 200)] }], day(at));
+    await run(0, named("old-name", 100));
+    await run(2, named("other", 100));
+    expect(await Item.distinct("sourceId")).toEqual(["org/old-name", "org/other"]);
+    await run(16, named("other", 100));
+    expect((await stored("old-name")).status).toBe("stale");
+  });
+
+  it("keep the day they were first listed and their stars then", async () => {
+    const run = (at: number, stars: number) => runPipeline([{ ...github, collect: async () => [named("early", stars)] }], day(at));
+    expect((await run(0, 100)).spotted).toBe(1);
+    await run(0.5, 180);
+    expect((await run(9, 900)).spotted).toBe(0);
+    expect((await stored("early")).spotted).toEqual({ at: day(0), stars: 100 });
+    // Repos from before this existed get theirs from the history.
+    await Item.updateMany({}, { $unset: { spotted: 1 } });
+    await run(10, 950);
+    expect((await stored("early")).spotted).toEqual({ at: day(0), stars: 180 });
+  });
+});
+
 describe("trending", () => {
   const withStars = (name: string, stars: number, created: Date) => ({
     ...repo, name, full_name: `org/${name}`, stargazers_count: stars, homepage: null, created_at: created.toISOString(),

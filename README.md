@@ -102,7 +102,13 @@ items needs at least two runs, and becomes accurate after a week of regular runs
 
 The detailed numbers of every run expire after 90 days. At the end of each run, the last value of each day is copied to
 `dailyhistories`, which is kept for good: stars for repos, likes for models, upvotes for papers. One small document holds a
-month. If a run fails, the next one fills the gap. An item's growth chart uses this history. A day is recorded only if a source returned the item that day.
+month. If a run fails, the next one fills the gap. An item's growth chart uses this history. Repos that the
+searches no longer return are asked for again once a day, up to 600 per run. For models and papers a day is recorded only if their source returned them.
+
+### Spotted early
+
+`ingest/spotted.ts` notes each repo's first day here and its stars then, once. `/spotted` ranks the repos that were small at that moment by how many
+times over they have grown, and says how many small repos did and didn't double. The limits are in `SPOTTED` in `lib/constants.ts`.
 
 ### Framework and language pages
 

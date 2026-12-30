@@ -26,3 +26,5 @@ export const DESCRIPTION_MAX = 300;
 export const SNAPSHOT_TTL_DAYS = 90;
 export const STALE_AFTER_DAYS = 14;
 export const DAY_MS = 86_400_000;
+/** "Spotted early": listed below this many stars, with at least `now` today. Our record counts repos listed `afterDays` ago or more. */
+export const SPOTTED = { below: 2_000, now: 500, times: 2, afterDays: 7 } as const;

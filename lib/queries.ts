@@ -1,6 +1,6 @@
 import { Types, type QueryFilter } from "mongoose";
 import type { BadgeData } from "./badge";
-import { AI_TAGS, DAY_MS, ITEM_TYPES, type AiTag, type ItemType, type Level } from "./constants";
+import { AI_TAGS, DAY_MS, ITEM_TYPES, SPOTTED, type AiTag, type ItemType, type Level } from "./constants";
 import { connectDb } from "./db";
 import { formatOwners } from "./display";
 import { parseTopics, windowStart, type Filters } from "./filters";
@@ -142,6 +142,39 @@ export type Suggestion = Pick<CardData, "id" | "type" | "title" | "slug" | "metr
 /** A framework's own repo, once ingest has found it. */
 export async function getFrameworkCard({ repo }: Pick<Framework, "repo">): Promise<CardData | null> {
   return (await findCards({ source: "github", sourceId: repo }, 1))[0] ?? null;
+}
+
+export type SpottedCard = CardData & { spotted: { at: string; stars: number } };
+export interface SpottedPage {
+  /** The biggest climbs first. */
+  items: SpottedCard[];
+  /** Every small repo listed long enough ago, and how many of those have doubled. */
+  tracked: number;
+  doubled: number;
+}
+
+/** Repos that were small when we listed them, and how many of those took off. */
+export async function getSpotted(limit = 50): Promise<SpottedPage> {
+  await connectDb();
+  // Ones the source no longer returns still count in the record. Leaving them out would flatter it.
+  const small: QueryFilter<ItemData> = {
+    type: "repo", status: { $ne: "hidden" }, sourceId: { $nin: FRAMEWORK_REPOS }, "spotted.stars": { $gt: 0, $lt: SPOTTED.below },
+  };
+  const settled = { ...small, "spotted.at": { $lte: new Date(Date.now() - SPOTTED.afterDays * DAY_MS) } };
+  const climbed = { $expr: { $gte: ["$metrics.stars", { $multiply: ["$spotted.stars", SPOTTED.times] }] } };
+  const [tracked, doubled, top] = await Promise.all([
+    Item.countDocuments(settled),
+    Item.countDocuments({ ...settled, ...climbed }),
+    Item.aggregate<{ _id: Types.ObjectId }>([
+      { $match: { ...small, ...climbed, status: "active", "metrics.stars": { $gte: SPOTTED.now } } },
+      { $project: { times: { $divide: ["$metrics.stars", "$spotted.stars"] } } },
+      { $sort: { times: -1, _id: -1 } },
+      { $limit: limit },
+    ]),
+  ]);
+  const found = (await Item.find({ _id: { $in: top.map(({ _id }) => _id) } }).select(`${CARD_FIELDS} spotted`).lean()) as StoredItem[];
+  const cards = new Map(found.map((item) => [String(item._id), { ...toCard(item), spotted: { at: item.spotted!.at.toISOString(), stars: item.spotted!.stars } }]));
+  return { items: top.flatMap(({ _id }) => cards.get(String(_id)) ?? []), tracked, doubled };
 }
 
 /** Every framework's own repo that ingest has found, by framework id. */
