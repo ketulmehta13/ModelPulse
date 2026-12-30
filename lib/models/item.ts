@@ -65,6 +65,8 @@ const itemSchema = new Schema(
     },
     publishedAt: { type: Date, required: true },
     firstSeenAt: { type: Date, required: true },
+    // Repos only: the first day we listed it and its stars then. Written once by ingest/spotted.ts.
+    spotted: { type: new Schema({ at: { type: Date, required: true }, stars: { type: Number, required: true } }, { _id: false }) },
     lastSeenAt: { type: Date, required: true },
     status: { type: String, enum: ITEM_STATUSES, default: "active" },
   },

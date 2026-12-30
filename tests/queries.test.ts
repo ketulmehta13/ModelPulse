@@ -3,13 +3,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { badgeMarkdown, badgeSvg, badgeText } from "@/lib/badge";
 import { axis } from "@/lib/chart";
 import { comparePath, parseCompared, standout } from "@/lib/compare";
+import { DAY_MS } from "@/lib/constants";
 import { connectDb, disconnectDb } from "@/lib/db";
-import { timeAgo } from "@/lib/display";
+import { formatTimes, timeAgo } from "@/lib/display";
 import { parseFilters, withFilters } from "@/lib/filters";
 import { FRAMEWORK_GUIDES, GROUP_EXPLAINED } from "@/lib/framework-guides";
 import { FRAMEWORK_GROUPS, FRAMEWORKS } from "@/lib/frameworks";
 import { ensureIndexes, Item, MetricSnapshot } from "@/lib/models";
-import { getBadge, getCards, getCompared, getFrameworkCard, getFrameworks, getHistory, getHome, getIndexableItems, getItem, getNews, getRelated, getTagCounts, listItems, suggestItems } from "@/lib/queries";
+import { getBadge, getCards, getCompared, getFrameworkCard, getFrameworks, getHistory, getHome, getIndexableItems, getItem, getNews, getRelated, getSpotted, getTagCounts, listItems, suggestItems } from "@/lib/queries";
 import { parseIds, savedLink } from "@/lib/saved";
 import { nextVisit, parseVisit, VISIT_GAP_MS, visitText } from "@/lib/visit";
 import { isIndexable } from "@/lib/visibility";
@@ -312,6 +313,30 @@ describe("pages", () => {
   });
   it("counts tags", async () => {
     expect((await getTagCounts()).find((t) => t.tag === "robotics")?.count).toBe(2);
+  });
+});
+
+describe("spotted early", () => {
+  it("ranks small repos by how many times over they grew, and counts the others too", async () => {
+    const before = await Item.find({ type: "repo" }).select("spotted metrics status").lean();
+    const at = new Date(Date.now() - 8 * DAY_MS);
+    const set = (title: string, then: number, now: number, extra = {}) => Item.updateOne({ title }, { spotted: { at, stars: then }, "metrics.stars": now, ...extra });
+    await Item.updateMany({ type: "repo" }, { $unset: { spotted: 1 } });
+    await set("ragkit", 100, 900);
+    await set("tinyserve", 100, 1_000);
+    await set("router", 100, 150); // didn't double
+    await set("askfirst", 20, 100); // doubled, but still tiny
+    await set("live-captions", 100, 90, { status: "stale" }); // gone, and still in the record
+    await set("agent-notebook", 5_000, 50_000); // was already big
+    await set("langchain", 100, 130_000); // added by hand
+    const { items, tracked, doubled } = await getSpotted();
+    expect(items.map(({ title, spotted }) => [title, spotted.stars])).toEqual([["tinyserve", 100], ["ragkit", 100]]);
+    expect([tracked, doubled]).toEqual([5, 3]);
+    expect((await getSpotted(1)).items).toHaveLength(1);
+    await Promise.all(before.map(({ _id, spotted, metrics, status }) => Item.updateOne({ _id }, { spotted, metrics, status })));
+  });
+  it("never rounds up", () => {
+    expect([formatTimes(199, 100), formatTimes(684, 159), formatTimes(1_099, 100), formatTimes(5, 0)]).toEqual(["1.9×", "4.3×", "10×", "5.0×"]);
   });
 });
 

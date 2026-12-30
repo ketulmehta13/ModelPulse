@@ -2,20 +2,20 @@ import { z } from "zod";
 import { DAY_MS } from "../../lib/constants";
 import { env } from "../../lib/env";
 import { FRAMEWORK_REPOS, frameworksIn, LANGUAGES } from "../../lib/frameworks";
-import { getJson } from "../../lib/http";
+import { getJson, HttpError } from "../../lib/http";
 import { keepRelevant } from "../relevance";
 import { excerpt, findArxivIds } from "../text";
 import type { Adapter } from "../types";
 
 // Docs: https://docs.github.com/en/rest/search/search#search-repositories (checked against live responses, December 2026)
-const API = "https://api.github.com/search/repositories";
+const API = "https://api.github.com";
 const TOPICS = ["llm", "ai-agent", "ai-agents", "rag", "diffusion"];
 const CREATED_WITHIN_DAYS = 30;
 const MIN_STARS = 10;
 /** Popular repos are also searched by language, because many have no topics at all. */
 const POPULAR_WITHIN_DAYS = 90;
 const POPULAR_STARS = 1_000;
-const NAMES_PER_SEARCH = 60;
+const REPOS_AT_ONCE = 8;
 const PER_PAGE = 100;
 /** GitHub gives at most this many pages of 100. */
 const MAX_PAGES = 10;
@@ -42,24 +42,38 @@ const candidateSchema = z.object({
 
 const createdSince = (days: number) => `created:>=${new Date(Date.now() - days * DAY_MS).toISOString().slice(0, 10)}`;
 
-/** One search at a time, as GitHub recommends. Rate limits are waited out in getJson. */
-async function searchAll(queries: string[], pages = 1): Promise<unknown[]> {
+function githubHeaders(): Record<string, string> {
   const token = env().GH_SEARCH_TOKEN;
-  const headers: Record<string, string> = {
+  return {
     accept: "application/vnd.github+json",
     "x-github-api-version": "2022-11-28",
     ...(token && { authorization: `Bearer ${token}` }),
   };
+}
+
+/** One search at a time, as GitHub recommends. Rate limits are waited out in getJson. */
+async function searchAll(queries: string[], pages = 1): Promise<unknown[]> {
+  const headers = githubHeaders();
   const repos: unknown[] = [];
   for (const q of queries) {
     for (let page = 1; page <= pages; page++) {
       const params = new URLSearchParams({ q, sort: "stars", order: "desc", per_page: String(PER_PAGE), page: String(page) });
-      const { items } = z.object({ items: z.array(z.unknown()) }).parse(await getJson(`${API}?${params}`, headers));
+      const { items } = z.object({ items: z.array(z.unknown()) }).parse(await getJson(`${API}/search/repositories?${params}`, headers));
       repos.push(...items);
       if (items.length < PER_PAGE) break;
     }
   }
   return repos;
+}
+
+/** Undefined when the repo is gone or blocked. A renamed one is found under its new name. */
+async function loadRepo(name: string): Promise<unknown> {
+  try {
+    return await getJson(`${API}/repos/${name}`, githubHeaders());
+  } catch (error) {
+    if (error instanceof HttpError && [404, 451].includes(error.status)) return undefined;
+    throw error;
+  }
 }
 
 /** Popular new repos in the languages visitors can choose, without the ones that have nothing to do with AI or building software. */
@@ -83,10 +97,18 @@ export const github: Adapter = {
     return [...tagged, ...(await popular()), ...(await this.collectByIds!(FRAMEWORK_REPOS))];
   },
 
-  collectByIds(names) {
-    const batches = Array.from({ length: Math.ceil(names.length / NAMES_PER_SEARCH) }, (_, i) =>
-      names.slice(i * NAMES_PER_SEARCH, (i + 1) * NAMES_PER_SEARCH));
-    return searchAll(batches.map((batch) => batch.map((name) => `repo:${name}`).join(" ")));
+  /** One request each: a search for several names fails as a whole when one of them is gone or renamed. */
+  async collectByIds(names) {
+    const found: unknown[] = [];
+    try {
+      for (let i = 0; i < names.length; i += REPOS_AT_ONCE) {
+        found.push(...(await Promise.all(names.slice(i, i + REPOS_AT_ONCE).map(loadRepo))).filter(Boolean));
+      }
+    } catch (error) {
+      // Such as a used-up limit. What came before it is still good, and the next run asks for the rest.
+      console.warn(`github: stopped after ${found.length} of ${names.length} repos: ${(error as Error).message}`);
+    }
+    return found;
   },
 
   normalize(raw) {

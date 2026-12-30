@@ -236,6 +236,27 @@ test("frameworks and languages have pages of their own", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("repos that were spotted early have a record", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "See all repos we spotted early" }).click();
+  await expect(page).toHaveURL(/\/spotted$/);
+  await expect(page.getByRole("region", { name: "Our record" })).toContainText(/\d+ of \d+ small repos/);
+  const rows = page.locator("main ol li:has(h3)");
+  expect(await rows.count()).toBeGreaterThan(1);
+  const times = await rows.locator("p:first-child").first().textContent();
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const tooWide = await page.locator("main li, main section").evaluateAll(
+      (boxes) => boxes.filter((box) => box.getBoundingClientRect().right > innerWidth - 15).length);
+    expect(tooWide, `at ${width}`).toBe(0);
+  }
+  await rows.first().getByRole("link").click();
+  await expect(page).toHaveURL(/\/repos\/.+/);
+  await expect(page.getByText(/We first listed it on/)).toContainText(`It has grown ${times} since.`);
+  await page.goto("/repos/langchain-ai-langchain-repo");
+  await expect(page.getByText(/We first listed it on/)).toHaveCount(0);
+});
+
 test("an item can be shared from its page", async ({ page }) => {
   // A stand-in for the phone's share menu, which tests cannot open.
   await page.addInitScript(() => {

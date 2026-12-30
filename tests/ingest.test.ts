@@ -120,6 +120,19 @@ describe("GitHub repos", () => {
     expect(() => github.normalize({ ...repo, full_name: "no-owner" })).toThrow();
     expect(() => github.normalize({ ...repo, private: true })).toThrow();
   });
+  it("skips named repos that are gone, and keeps what it has when a limit is reached", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("MONGODB_URI", "mongodb://127.0.0.1/none");
+    const answers = (last: () => Response) => vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+      url.endsWith("/repos/org/gone") ? new Response("", { status: 404 }) : url.endsWith("/repos/org/last") ? last() : Response.json({ ...repo, full_name: url.split("/repos/")[1] })));
+    const names = ["org/a", "org/gone", ...Array.from({ length: 6 }, (_, i) => `org/b${i}`), "org/last"];
+    answers(() => Response.json({ ...repo, full_name: "org/last" }));
+    expect(await github.collectByIds!(names)).toHaveLength(8);
+    answers(() => new Response("", { status: 401 }));
+    expect(await github.collectByIds!(names)).toHaveLength(7);
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
 });
 
 describe("findArxivIds", () => {
