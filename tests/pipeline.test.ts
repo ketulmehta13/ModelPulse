@@ -10,7 +10,9 @@ import type { Adapter } from "@/ingest/types";
 import { DAY_MS, type ItemType } from "@/lib/constants";
 import { connectDb, disconnectDb } from "@/lib/db";
 import { HttpError } from "@/lib/http";
-import { ensureIndexes, IngestRun, Item, MetricSnapshot } from "@/lib/models";
+import { recordHistory } from "@/ingest/history";
+import { getHistory } from "@/lib/queries";
+import { DailyHistory, ensureIndexes, IngestRun, Item, MetricSnapshot } from "@/lib/models";
 import { repo } from "./fixtures/github";
 import { labelled, unlabelled } from "./fixtures/hf-models";
 import { arxivFeed, dailyPaper } from "./fixtures/papers";
@@ -27,7 +29,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
-  await Promise.all([Item.deleteMany({}), IngestRun.deleteMany({}), MetricSnapshot.deleteMany({})]);
+  await Promise.all([Item.deleteMany({}), IngestRun.deleteMany({}), MetricSnapshot.deleteMany({}), DailyHistory.deleteMany({})]);
 });
 afterAll(async () => {
   await disconnectDb();
@@ -276,6 +278,47 @@ describe("tags", () => {
     await Item.updateOne({}, { ai, aiTags: ["llm"] });
     await runPipeline([returning(labelled)], day(1));
     expect((await Item.findOne().orFail()).aiTags).toEqual(["llm"]);
+  });
+});
+
+describe("history kept for good", () => {
+  const withStars = (stars: number) => ({ ...repo, name: "kept", full_name: "org/kept", stargazers_count: stars, homepage: null, created_at: day(-100).toISOString() });
+  const run = (at: number, stars: number) => runPipeline([{ ...github, collect: async () => [withStars(stars)] }], day(at));
+  const saved = async () => Object.fromEntries((await DailyHistory.find().sort({ month: 1 }).lean()).map(({ month, days }) => [month, days]));
+
+  it("keeps the last value of each day, in one document a month", async () => {
+    await run(29, 100);
+    await run(30.1, 110);
+    await run(30.9, 120);
+    expect((await run(31, 130)).history).toBe(2); // the day before is checked again
+    expect(await saved()).toEqual({ "2026-01": { "30": 100, "31": 120 }, "2026-02": { "01": 130 } });
+  });
+
+  it("outlives the snapshots", async () => {
+    await run(0, 100);
+    await run(1, 110);
+    await MetricSnapshot.deleteMany({});
+    await run(120, 500);
+    const item = await Item.findOne().orFail();
+    expect((await getHistory(item, day(120))).map(({ date, value }) => [date.slice(0, 10), value]))
+      .toEqual([["2026-01-01", 100], ["2026-01-02", 110], ["2026-05-01", 500]]);
+  });
+
+  it("copies what was collected before it existed, and fills days it missed", async () => {
+    for (const n of [0, 1, 2, 3]) await run(n, 100 + n);
+    const all = { "2026-01": { "01": 100, "02": 101, "03": 102, "04": 103 } };
+    await DailyHistory.deleteMany({});
+    expect(await recordHistory(day(3))).toBe(4);
+    expect(await saved()).toEqual(all);
+    await DailyHistory.updateMany({}, { $unset: { "days.03": 1, "days.04": 1 }, $set: { lastDay: day(1) } });
+    await recordHistory(day(3));
+    expect(await saved()).toEqual(all);
+  });
+
+  it("keeps likes for models, not downloads", async () => {
+    await runPipeline([returning(labelled)], day(0));
+    const item = await Item.findOne().orFail();
+    expect(await saved()).toEqual({ "2026-01": { "01": item.metrics!.likes } });
   });
 });
 

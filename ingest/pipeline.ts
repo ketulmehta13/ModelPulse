@@ -2,6 +2,7 @@ import type { AdapterName } from "../lib/constants";
 import { IngestRun } from "../lib/models";
 import { hideBlocked } from "./blocklist";
 import { dedupe } from "./dedupe";
+import { recordHistory } from "./history";
 import { linkItems, missingPaperIds } from "./link";
 import { markStale, saveItems } from "./save";
 import { scoreItems, snapshotMetrics } from "./score";
@@ -87,7 +88,7 @@ async function saveCitedPapers(adapters: Adapter[], now: Date): Promise<number> 
 export async function runPipeline(adapters: Adapter[], now = new Date()) {
   const results = await Promise.all(adapters.map(collectFrom));
 
-  let totals = { inserted: 0, updated: 0, paperRepos: 0, cited: 0, blocked: 0, stale: 0, linked: 0, snapshots: 0, scored: 0 };
+  let totals = { inserted: 0, updated: 0, paperRepos: 0, cited: 0, blocked: 0, stale: 0, linked: 0, snapshots: 0, scored: 0, history: 0 };
   try {
     const items = dedupe(results.flatMap((r) => r.items));
     const saved = await saveItems(items, now);
@@ -104,6 +105,7 @@ export async function runPipeline(adapters: Adapter[], now = new Date()) {
       linked: await linkItems(),
       snapshots: await snapshotMetrics(now),
       scored: await scoreItems(now),
+      history: await recordHistory(now),
     };
   } catch (error) {
     for (const { report } of results) report.error ??= `Saving failed: ${messageOf(error)}`;

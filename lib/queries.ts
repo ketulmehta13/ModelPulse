@@ -6,7 +6,7 @@ import { formatOwners } from "./display";
 import { parseTopics, windowStart, type Filters } from "./filters";
 import { FRAMEWORK_REPOS, FRAMEWORKS, findFramework, findLanguage, frameworksStarting, storedLanguage, type Framework } from "./frameworks";
 import { findComputer, largestModel } from "./hardware";
-import { Digest, Item, MetricSnapshot, type ItemData } from "./models";
+import { DailyHistory, Digest, Item, MetricSnapshot, type ItemData } from "./models";
 import { MAIN_METRIC } from "./scoring";
 import { weekOf } from "./week";
 
@@ -321,10 +321,21 @@ export interface HistoryPoint {
   value: number;
 }
 
-/** The main metric at the end of each of the last 30 days. */
+/** The main metric at the end of every day we have, oldest first. The last 30 days come from the snapshots, so they are never behind. */
 export async function getHistory(item: Pick<StoredItem, "_id" | "type">, now = new Date()): Promise<HistoryPoint[]> {
   await connectDb();
-  const rows = await MetricSnapshot.aggregate<{ _id: Date; value: number }>([
+  const [months, recent] = await Promise.all([
+    DailyHistory.find({ itemId: item._id }).select("month days -_id").lean(),
+    recentDays(item, now),
+  ]);
+  const days = new Map(months.flatMap(({ month, days }) =>
+    Object.entries(days).map(([day, value]): [string, number] => [`${month}-${day}T00:00:00.000Z`, value])));
+  for (const { _id, value } of recent) days.set(_id.toISOString(), value);
+  return [...days].map(([date, value]) => ({ date, value })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function recentDays(item: Pick<StoredItem, "_id" | "type">, now: Date) {
+  return MetricSnapshot.aggregate<{ _id: Date; value: number }>([
     { $match: { itemId: item._id, at: { $gte: new Date(now.getTime() - 30 * DAY_MS), $lte: now } } },
     {
       $group: {
@@ -332,9 +343,7 @@ export async function getHistory(item: Pick<StoredItem, "_id" | "type">, now = n
         value: { $bottom: { sortBy: { at: 1 }, output: `$${MAIN_METRIC[item.type]}` } },
       },
     },
-    { $sort: { _id: 1 } },
   ]);
-  return rows.map((row) => ({ date: row._id.toISOString(), value: row.value }));
 }
 
 export type DigestEntry = CardData & { growth: number };

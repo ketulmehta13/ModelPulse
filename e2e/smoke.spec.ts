@@ -169,6 +169,26 @@ test("items can be saved, found again and moved to another browser", async ({ pa
   await other.context().close();
 });
 
+test("the growth chart shows the last 30 days or everything", async ({ page }) => {
+  await page.goto("/repos/langchain-ai-langchain-repo");
+  const chart = page.getByRole("figure", { name: "Stars over time" });
+  const days = chart.locator("tbody tr");
+  const period = chart.getByRole("group", { name: "Period" });
+  await expect(period.getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
+  await expect(days).toHaveCount(31);
+  await period.getByRole("button", { name: "All" }).click();
+  await expect(period.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+  await expect(days).toHaveCount(201);
+  expect(await fitsTheScreen(page)).toBe(true);
+  await period.getByRole("button", { name: "30 days" }).click();
+  await expect(days).toHaveCount(31);
+
+  // Too young for a choice.
+  await page.goto("/models/sample-northlight-router-8b-instruct");
+  await expect(page.getByRole("figure")).toBeVisible();
+  await expect(period).toHaveCount(0);
+});
+
 test("an item can be shared from its page", async ({ page }) => {
   // A stand-in for the phone's share menu, which tests cannot open.
   await page.addInitScript(() => {

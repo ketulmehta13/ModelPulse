@@ -2,16 +2,25 @@
 
 import { useId, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { axis } from "@/lib/chart";
-import type { ItemType } from "@/lib/constants";
+import { DAY_MS, type ItemType } from "@/lib/constants";
 import { formatCompact, formatDate, formatNumber } from "@/lib/display";
 import type { HistoryPoint } from "@/lib/queries";
 
 const TONE: Record<ItemType, string> = { model: "text-tone-model", paper: "text-tone-paper", repo: "text-tone-repo" };
 
+const RECENT_DAYS = 30;
+
 /** One line, one axis. Labels are HTML so they keep their size when the chart shrinks. */
-export function GrowthChart({ points, type, metric }: { points: HistoryPoint[]; type: ItemType; metric: string }) {
+export function GrowthChart({ points: all, type, metric }: { points: HistoryPoint[]; type: ItemType; metric: string }) {
   const titleId = useId();
   const [active, setActive] = useState<number | null>(null);
+  const [showAll, setShowAll] = useState(false);
+
+  const recentFrom = Date.parse(all.at(-1)!.date) - RECENT_DAYS * DAY_MS;
+  const recent = all.filter((point) => Date.parse(point.date) >= recentFrom);
+  // The choice appears only when it changes something. After a long gap one point is left, which makes no line.
+  const canChoose = recent.length > 1 && recent.length < all.length;
+  const points = canChoose && !showAll ? recent : all;
 
   const { min, max, ticks } = axis(points.map((point) => point.value));
   const times = points.map((point) => Date.parse(point.date));
@@ -39,11 +48,28 @@ export function GrowthChart({ points, type, metric }: { points: HistoryPoint[]; 
   return (
     <figure aria-labelledby={titleId}>
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
-        <span id={titleId} className="font-medium">{metric} over the last 30 days</span>
+        <span id={titleId} className="font-medium">{metric} over time</span>
         <span className="text-muted-foreground" aria-live="polite">
           {formatDate(point.date)}: <strong className="font-semibold text-foreground">{formatNumber(point.value)}</strong>
         </span>
       </figcaption>
+      {canChoose && (
+        <div role="group" aria-label="Period" className="mt-3 flex gap-2">
+          {[{ label: "30 days", value: false }, { label: "All", value: true }].map(({ label, value }) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={showAll === value}
+              onClick={() => { setShowAll(value); setActive(null); }}
+              className={`min-h-11 cursor-pointer rounded-full border px-4 text-sm font-medium transition-colors duration-150 lg:min-h-9 ${
+                showAll === value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mt-4 flex gap-3">
         <div aria-hidden="true" className="relative h-44 w-10 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
           {ticks.map((tick) => (
