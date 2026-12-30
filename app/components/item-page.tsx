@@ -116,9 +116,9 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
           )}
           <SaveButton id={String(item._id)} title={item.title} wide />
           <ShareLink link={siteUrl(itemPath(item))} label="Share" share={{ title: item.title }} />
-          {type === "model" && (
-            <Link href={comparePath([item.slug])} rel="nofollow" prefetch={false} className={`${secondaryButton} gap-2`}>
-              <Icon name="columns" className="size-4.5" />Compare
+          {type !== "paper" && (
+            <Link href={comparePath([item.slug], type)} rel="nofollow" prefetch={false} className={`${secondaryButton} gap-2`}>
+              <Icon name="columns" className="size-4.5" />{type === "repo" ? "Compare growth" : "Compare"}
             </Link>
           )}
         </div>

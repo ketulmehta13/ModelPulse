@@ -11,13 +11,13 @@ const DESCRIPTION_LENGTH = 160;
 
 /** Title, description, canonical address, index rule and share tags. */
 export function pageMetadata(
-  { title, description, path, indexable = true, type = "website" }:
-  { title: string; description: string; path: string; indexable?: boolean; type?: "website" | "article" },
+  { title, description, path, indexable = true, type = "website", image = "/opengraph-image" }:
+  { title: string; description: string; path: string; indexable?: boolean; type?: "website" | "article"; image?: string },
 ): Metadata {
   const url = siteUrl(path);
   const text = excerpt(description, DESCRIPTION_LENGTH);
   // Item pages have an opengraph-image file of their own. It applies only if there is no `images` key at all.
-  const share = type === "article" ? {} : { images: [{ url: siteUrl("/opengraph-image"), width: 1200, height: 630 }] };
+  const share = type === "article" ? {} : { images: [{ url: siteUrl(image), width: 1200, height: 630 }] };
   return {
     title: { absolute: title },
     description: text,

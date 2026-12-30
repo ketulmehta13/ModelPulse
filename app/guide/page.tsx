@@ -68,7 +68,7 @@ export default function GuidePage() {
         />
       </section>
 
-      <section className="mt-12">
+      <section id="topics" className="mt-12 scroll-mt-24">
         <h2 className={sectionTitle}>Topics, explained</h2>
         <Definitions
           entries={AI_TAGS.map((tag) => ({

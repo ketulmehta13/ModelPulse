@@ -33,6 +33,20 @@ const SHAPES = {
     <rect width="18" height="18" x="3" y="3" rx="2" />
     <path d="M12 3v18" />
   </>,
+  search: <>
+    <circle cx="11" cy="11" r="8" />
+    <path d="m21 21-4.3-4.3" />
+  </>,
+  chevronDown: <path d="m6 9 6 6 6-6" />,
+  calendar: <>
+    <path d="M8 2v4M16 2v4M3 10h18" />
+    <rect width="18" height="18" x="3" y="4" rx="2" />
+  </>,
+  eye: <>
+    <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+    <circle cx="12" cy="12" r="3" />
+  </>,
+  download: <path d="M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5" />,
   plus: <path d="M5 12h14M12 5v14" />,
   check: <path d="M20 6 9 17l-5-5" />,
   x: <>

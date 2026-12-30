@@ -201,7 +201,15 @@ and the memory estimates. The visitor's choice stays in their browser, and `/tre
 ## Compare
 
 `/compare?m=<slug>,<slug>` puts up to three models side by side. The address holds the whole comparison, so it can be shared.
-Only the plain `/compare` page can be indexed.
+`/compare/repos?r=<slug>,<slug>` does the same for repos and puts their growth in one chart. "New stars" counts from the first day that
+all of them have (`alignLines` in `lib/chart.ts`), so big and small repos share one axis. `/compare/repos/image?r=...` draws the chart as a
+picture, for link previews and to download. Three is the limit because a fourth line colour can't be told apart by everyone.
+Only the plain `/compare` and `/compare/repos` pages can be indexed.
+
+## Finding your way
+
+`app/explore.ts` lists the pages that are not lists of items. The "More" menu in the header shows all of them and the home page the first six,
+so add a new page there.
 
 ## Badges
 

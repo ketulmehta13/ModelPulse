@@ -8,10 +8,25 @@ export function parseCompared(value: SearchParams[string]): string[] {
   return [...new Set(slugs)].slice(0, MAX_COMPARED);
 }
 
+export type ComparedType = "model" | "repo";
+const PATH = { model: "/compare", repo: "/compare/repos" };
+const PARAM = { model: "m", repo: "r" };
+
 /** The address of a comparison. It holds everything the page needs, so any comparison can be shared. */
-export function comparePath(slugs: string[]): string {
+export function comparePath(slugs: string[], type: ComparedType = "model"): string {
   const unique = [...new Set(slugs)].slice(0, MAX_COMPARED);
-  return unique.length ? `/compare?m=${unique.join(",")}` : "/compare";
+  return PATH[type] + (unique.length ? `?${PARAM[type]}=${unique.join(",")}` : "");
+}
+
+/** The picture of a growth comparison, for sharing and downloading. */
+export const compareImagePath = (slugs: string[]) => comparePath(slugs, "repo").replace("/repos?", "/repos/image?");
+
+/** "A vs B vs C". Repos with the same name are told apart by their owner. */
+export function versus(items: { title: string; sourceId: string }[]): string {
+  return shortNames(items).join(" vs ");
+}
+export function shortNames(items: { title: string; sourceId: string }[]): string[] {
+  return items.map(({ title, sourceId }) => (items.filter((other) => other.title === title).length > 1 ? sourceId : title));
 }
 
 /** Which value stands out, or -1 when there is nothing to choose between or the best is shared. */

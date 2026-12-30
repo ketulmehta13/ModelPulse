@@ -534,3 +534,91 @@ test("repos can be narrowed by language and framework", async ({ page }) => {
   }
   expect(errors).toEqual([]);
 });
+
+test("the growth of repos can be compared, shared and downloaded", async ({ page, request }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto("/repos/langchain-ai-langchain-repo");
+  await page.getByRole("link", { name: "Compare growth" }).click();
+  await expect(page).toHaveURL(/\/compare\/repos\?r=langchain-ai-langchain-repo$/);
+  await expect(page.getByText("Now add a second repo")).toBeVisible();
+  // One repo has a chart too, and a long history can be shown in full.
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await expect(page.getByRole("button", { name: "All", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("combobox", { name: "Add a repo" }).pressSequentially("ragkit");
+  await page.getByRole("option").first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("langchain vs ragkit");
+  await expect(page.getByRole("columnheader", { name: "ragkit" }).first()).toBeVisible();
+
+  // Both start at zero in "New stars"; the arrow keys go back in time.
+  const chart = page.getByRole("img", { name: /^New stars since/ });
+  await expect(chart).toHaveAccessibleName(/langchain: .+, ragkit: .+/);
+  await chart.focus();
+  const legend = page.locator("figure ul");
+  const now = await legend.textContent();
+  await page.keyboard.press("ArrowLeft");
+  await expect(legend).not.toHaveText(now!);
+  await page.getByRole("button", { name: "Total stars" }).click();
+  await expect(page.getByRole("img", { name: /^Total stars/ })).toBeVisible();
+
+  const picture = page.getByRole("link", { name: "Download as a picture" });
+  const address = (await picture.getAttribute("href"))!;
+  const image = await request.get(address);
+  expect(image.status()).toBe(200);
+  expect(image.headers()["content-type"]).toBe("image/png");
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", new RegExp(address.replace(/[?]/g, "\\?") + "$"));
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  expect((await request.get("/compare/repos/image?r=nope,<b>")).status()).toBe(404);
+
+  await page.getByRole("link", { name: "Remove langchain" }).click();
+  await expect(page).toHaveURL(/\?r=sample-stacks-ragkit-repo$/);
+  await page.goto("/compare/repos?r=nope,<script>");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Compare repo growth");
+  expect(await fitsTheScreen(page)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("every page can be found from the header, on every screen", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const more = page.getByRole("navigation", { name: "Main" }).locator("summary");
+  const panel = page.getByRole("navigation", { name: "Main" }).locator("details ul");
+
+  for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1024, 768], [1440, 900], [2560, 1440]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/papers");
+    await more.click();
+    const links = panel.getByRole("link");
+    await expect(links).toHaveCount(9);
+    // The last link can be reached, by scrolling inside the menu on a small phone.
+    await links.last().scrollIntoViewIfNeeded();
+    await expect(links.last()).toBeInViewport({ ratio: 1 });
+    expect(await fitsTheScreen(page), `menu at ${width}`).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+  }
+
+  // The menu closes when a page opens, and on a tap elsewhere.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await more.click();
+  await panel.getByRole("link", { name: /^Weekly digest/ }).click();
+  await expect(page).toHaveURL(/\/weekly/);
+  await expect(panel).toBeHidden();
+  await more.click();
+  await page.getByRole("link", { name: "ModelPulse" }).first().click();
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "What would you like to do?" }).getByRole("link")).toHaveCount(6);
+
+  // Search works from any page.
+  await page.goto("/about");
+  await page.locator('summary[aria-label="Search"]').click();
+  const box = page.getByRole("combobox", { name: "Search the whole site" });
+  await expect(box).toBeFocused();
+  await box.pressSequentially("router");
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/trending\?q=router/);
+  expect(errors).toEqual([]);
+});
