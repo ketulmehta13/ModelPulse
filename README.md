@@ -61,7 +61,12 @@ A paper found on both arXiv and Daily Papers is stored once, under its arXiv id.
 
 New Hugging Face uploads with no likes are skipped unless they state a task and a license.
 
-GitHub repos must be under 30 days old with at least 10 stars. Forks and archived repos are skipped.
+GitHub repos come from three searches. Forks and archived repos are always skipped.
+
+- **By topic:** under 30 days old, at least 10 stars, and tagged with an AI topic such as `llm` or `ai-agents`.
+- **By language:** under 90 days old with at least 1,000 stars, in one of the languages in `lib/frameworks.ts`. Many popular repos have
+  no topics. `ingest/relevance.ts` keeps AI projects and developer tools, judging by name, description and topics, or else by the README.
+- **By name:** the well-known frameworks in `lib/frameworks.ts`, whatever their age.
 
 Repos that Daily Papers lists as a paper's code are fetched and linked too.
 
@@ -160,6 +165,13 @@ then shows a "For you" section, and `/trending?topics=agents,vision` lists every
 Hugging Face Daily Papers names the GitHub repo of many papers. Ingest keeps it (`githubRepo`), cards show "Code", and the paper's
 page has a "Get the code" button. `/papers?code=1` and `/trending?code=1` list only those papers. A paper without the label may
 still have code: arXiv doesn't say.
+
+## Languages and frameworks
+
+`/repos?stack=rust` lists repos by programming language. `/repos?framework=langchain` shows LangChain's own repo, then new repos that
+name it in their topics or description. `/repos?framework=agent-frameworks` lists a whole group of frameworks. To add one, put it in
+`lib/frameworks.ts` with its repo spelled exactly as on GitHub; the next ingest fetches it. Repos keep their language in `stack`,
+because MongoDB's text index gives a field called `language` a meaning of its own.
 
 ## Can I run it?
 

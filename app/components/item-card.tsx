@@ -33,6 +33,7 @@ function ItemCard({ item }: { item: CardData }) {
       </h3>
       <p className="mt-2 flex gap-1.5 text-xs text-muted-foreground">
         {item.owners.length > 0 && <><span className="truncate">{formatOwners(item.owners)}</span><span aria-hidden="true">·</span></>}
+        {item.stack && <><span className="shrink-0">{item.stack}</span><span aria-hidden="true">·</span></>}
         <TimeAgo date={item.publishedAt} />
         <NewToYou foundAt={item.foundAt} />
       </p>

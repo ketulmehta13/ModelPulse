@@ -2,7 +2,8 @@ import type { AiTag, ItemType, Level } from "../lib/constants";
 
 /**
  * Invented items for local development. Names, numbers and summaries are made up,
- * and every sourceId starts with "sample-" so real data is never touched.
+ * and every sourceId starts with "sample-" so real data is never touched. The one exception is
+ * LangChain: a well-known framework is recognised by its real name.
  */
 export interface SampleItem {
   key: string;
@@ -26,9 +27,12 @@ export interface SampleItem {
   paper?: string;
   /** Left without an AI summary, to exercise the noindex path. */
   pending?: boolean;
+  /** Repos only: programming language, as GitHub spells it, and framework ids from lib/frameworks.ts. */
+  language?: string;
+  frameworks?: string[];
 }
 
-type Extra = Partial<Pick<SampleItem, "license" | "pipelineTag" | "billions" | "paper" | "pending">>;
+type Extra = Partial<Pick<SampleItem, "license" | "pipelineTag" | "billions" | "paper" | "pending" | "language" | "frameworks">>;
 const make =
   (type: ItemType) =>
   (key: string, owner: string, name: string, description: string, aiTags: AiTag[], level: Level,
@@ -63,14 +67,15 @@ export const sampleItems: SampleItem[] = [
   model("m-voice", "sample-voxfield", "Narrate-TTS", "Natural text-to-speech with adjustable pace.", ["audio"], "beginner", [59000, 0.6, 7], { license: "cc-by-nc-4.0", pipelineTag: "text-to-speech" }),
   model("m-new", "sample-lumen", "Lumen-Vision-Preview", "Preview of an image understanding model.", ["vision", "multimodal"], "intermediate", [1800, 1, 1], { license: "other", pipelineTag: "image-text-to-text", pending: true }),
 
-  repo("r-router", "sample-northlight", "router", "Training and inference code for the Router models.", ["llm", "tooling"], "advanced", [3400, 0.8, 5], { license: "apache-2.0", paper: "p-sparse" }),
-  repo("r-ask", "sample-kitelab", "askfirst", "Agent framework that adds clarifying questions to tool calls.", ["agents", "tooling"], "intermediate", [5200, 0.9, 3], { license: "mit", paper: "p-agent" }),
-  repo("r-rag", "sample-stacks", "ragkit", "Building blocks for retrieval pipelines, with evaluation included.", ["rag", "tooling"], "beginner", [7800, 0.3, 26], { license: "mit", paper: "p-rag" }),
+  repo("r-router", "sample-northlight", "router", "Training and inference code for the Router models.", ["llm", "tooling"], "advanced", [3400, 0.8, 5], { language: "Python", license: "apache-2.0", paper: "p-sparse" }),
+  repo("r-ask", "sample-kitelab", "askfirst", "Agent framework that adds clarifying questions to tool calls.", ["agents", "tooling"], "intermediate", [5200, 0.9, 3], { language: "TypeScript", frameworks: ["langchain"], license: "mit", paper: "p-agent" }),
+  repo("r-rag", "sample-stacks", "ragkit", "Building blocks for retrieval pipelines, with evaluation included.", ["rag", "tooling"], "beginner", [7800, 0.3, 26], { language: "Python", frameworks: ["langchain", "qdrant"], license: "mit", paper: "p-rag" }),
   repo("r-diff", "sample-paintbox", "fewstep", "Reference code for few-step image generation.", ["diffusion", "vision"], "advanced", [2100, 0.5, 12], { license: "apache-2.0", paper: "p-diff" }),
-  repo("r-serve", "sample-stacks", "tinyserve", "Serve small language models from a single binary.", ["tooling", "small-model", "llm"], "intermediate", [6100, 0.7, 10], { license: "apache-2.0" }),
+  repo("r-serve", "sample-stacks", "tinyserve", "Serve small language models from a single binary.", ["tooling", "small-model", "llm"], "intermediate", [6100, 0.7, 10], { language: "Rust", license: "apache-2.0" }),
   repo("r-eval", "sample-lumen", "evalboard", "Run model evaluations and compare results side by side.", ["benchmark", "tooling"], "beginner", [1900, 0.6, 14], { license: "mit" }),
   repo("r-robot", "sample-armature", "home-tasks", "Simulation environments for household robot tasks.", ["robotics"], "advanced", [880, 0.4, 16], { license: "bsd-3-clause", paper: "p-robot" }),
   repo("r-voice", "sample-voxfield", "live-captions", "Desktop live captions that run fully offline.", ["audio", "tooling"], "beginner", [4300, 0.95, 6], { license: "gpl-3.0", paper: "p-speech" }),
   repo("r-red", "sample-harbor", "refusal-lab", "Scripts for testing when models refuse harmless requests.", ["safety", "benchmark"], "intermediate", [640, 0.5, 8], { license: "mit", paper: "p-safe" }),
   repo("r-new", "sample-kitelab", "agent-notebook", "A notebook interface for watching agents work step by step.", ["agents"], "beginner", [210, 1, 1], { license: "mit", pending: true }),
+  repo("r-langchain", "langchain-ai", "langchain", "Building blocks for apps that connect language models to documents and tools.", ["agents", "llm", "tooling"], "intermediate", [130000, 0.01, 1500], { language: "Python", license: "mit" }),
 ];

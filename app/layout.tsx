@@ -28,7 +28,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       {/* Extensions such as ColorZilla add attributes to <body> before React loads. */}
-      <body suppressHydrationWarning>
+      <body suppressHydrationWarning className="flex min-h-dvh flex-col">
         <header className="sticky top-0 z-10 border-b border-border bg-surface backdrop-blur">
           {/* Equal side columns keep the menu in the exact middle. On phones it gets its own row. */}
           <div className={`${container} flex flex-wrap items-center md:grid md:grid-cols-[1fr_auto_1fr]`}>
@@ -41,7 +41,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           </div>
         </header>
         {/* Full-width bands are as wide as the window, which includes the scrollbar, so the extra is cut off. */}
-        <div className="overflow-x-clip">
+        <div className="grow overflow-x-clip">
           <main className={`${container} pb-16`}>{children}</main>
         </div>
         <Footer />

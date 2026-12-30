@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { withFilters } from "@/lib/filters";
+import { withFilters, type Filters } from "@/lib/filters";
 import { Icon } from "./icons";
 
-/** Switches a list between the fastest growing and the newest. With `withCode` it can also be narrowed to papers with code. */
-export function SortLinks({ path, newest, withCode }: { path: string; newest: boolean; withCode?: boolean }) {
-  const address = (sort: boolean, code?: boolean) => withFilters(path, { sort: sort ? "new" : undefined, code: code ? "1" : undefined });
+/** Switches a list between the fastest growing and the newest. With `withCode` it can also be narrowed to papers with code. `keep` holds other filters to carry along. */
+export function SortLinks({ path, newest, withCode, keep }: { path: string; newest: boolean; withCode?: boolean; keep?: Filters }) {
+  const address = (sort: boolean, code?: boolean) => withFilters(path, { ...keep, sort: sort ? "new" : undefined, code: code ? "1" : undefined });
   const options = [
     { label: "Trending", href: address(false, withCode), active: !newest },
     { label: "Newest", href: address(true, withCode), active: newest },

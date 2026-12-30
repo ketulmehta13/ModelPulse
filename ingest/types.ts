@@ -16,6 +16,10 @@ export interface NormalizedItem {
   abstract?: string;
   tags: string[];
   license?: string;
+  /** Repos only: the main programming language, in lower case. */
+  stack?: string;
+  /** Repos only: ids from lib/frameworks.ts that it names. */
+  frameworks?: string[];
   pipelineTag?: string;
   /** Models only: the number of parameters, when it is known. */
   params?: number;

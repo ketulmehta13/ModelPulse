@@ -48,6 +48,7 @@ test("filters open below their field and narrow the list", async ({ page }) => {
 test("papers with code can be found and lead to it", async ({ page }) => {
   await page.goto("/papers");
   const cards = page.locator("main li:has(h3)");
+  await expect(cards.first()).toBeVisible();
   const all = await cards.count();
   await page.getByRole("link", { name: "Has code" }).click();
   await expect(page).toHaveURL(/\/papers\?code=1$/);
@@ -378,4 +379,68 @@ test("models can be compared side by side", async ({ page }) => {
   await expect(page.getByRole("columnheader")).toHaveCount(3);
   await page.goto("/compare?m=nope,<script>");
   await expect(page.getByText(/no longer on ModelPulse/)).toBeVisible();
+});
+
+test("repos can be narrowed by language and framework", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const cards = page.locator("main li h3");
+  const languages = page.getByRole("navigation", { name: "Programming language" });
+
+  await page.goto("/repos");
+  await expect(languages.getByRole("link", { name: "All languages" })).toHaveAttribute("aria-current", "true");
+  await languages.getByRole("link", { name: "Rust" }).click();
+  await expect(page).toHaveURL(/\/repos\?stack=rust$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Rust repos");
+  await expect(cards).toHaveText(["tinyserve"]);
+  await expect(page.locator("main li:has(h3)")).toContainText("Rust");
+  await page.getByRole("link", { name: "Newest" }).click();
+  await expect(page).toHaveURL(/stack=rust&sort=new|sort=new&stack=rust/);
+  await page.getByRole("link", { name: "Clear" }).click();
+  await expect(page).toHaveURL(/\/repos\?sort=new$/);
+
+  // The framework comes first, then the repos that name it.
+  await page.goto("/repos");
+  await page.getByLabel("Framework").selectOption("langchain");
+  await page.locator("main form").getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page).toHaveURL(/framework=langchain/);
+  await expect(page.getByLabel("Framework")).toHaveValue("langchain");
+  const about = page.getByRole("region", { name: "About LangChain" });
+  await expect(about).toContainText("130K stars");
+  await expect(cards).toHaveCount(2);
+  await languages.getByRole("link", { name: "Python" }).click();
+  await expect(cards).toHaveText(["ragkit"]);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("LangChain in Python");
+  await about.getByRole("link", { name: "Read about LangChain" }).click();
+  await expect(page).toHaveURL(/\/repos\/langchain-ai-langchain/);
+  await expect(page.getByRole("heading", { name: "New projects that mention LangChain" })).toBeVisible();
+  expect(await fitsTheScreen(page)).toBe(true);
+  await page.getByRole("link", { name: "Agent frameworks" }).click();
+  await expect(page).toHaveURL(/framework=agent-frameworks$/);
+  await expect(cards).toHaveText(["langchain"]);
+
+  // The search field here offers repos only, and a name in the main search leads to the framework too.
+  await page.goto("/repos");
+  await page.getByRole("combobox", { name: "Search repos" }).pressSequentially("router");
+  await expect(page.getByRole("listbox", { name: "Suggestions" }).getByRole("option")).toHaveCount(1);
+  await page.goto("/trending?q=lang+chain");
+  await expect(about).toBeVisible();
+  await page.goto("/repos?q=zzzz&stack=go");
+  await expect(page.getByText("No repos match these filters.")).toBeVisible();
+
+  // On a tall monitor the footer of a short page still ends at the bottom of the screen.
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  const footer = (await page.getByRole("contentinfo").boundingBox())!;
+  expect(footer.y + footer.height).toBeGreaterThanOrEqual(1439);
+
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ["/repos", "/repos?framework=langchain", "/repos/langchain-ai-langchain-repo"]) {
+      await page.goto(path);
+      const tooWide = await page.locator("main li, main section, main form > *").evaluateAll(
+        (boxes) => boxes.filter((box) => box.getBoundingClientRect().right > innerWidth - 15).length);
+      expect(tooWide, `${path} at ${width}`).toBe(0);
+    }
+  }
+  expect(errors).toEqual([]);
 });

@@ -19,12 +19,17 @@ async function main() {
   await ensureIndexes();
 
   // Only ever removes sample items, never collected ones.
-  const old = await Item.find({ sourceId: /^sample-/ }).distinct("_id");
+  const old = await Item.find({ $or: [{ sourceId: /^sample-/ }, { url: /^https:\/\/example\.com\// }] }).distinct("_id");
   await MetricSnapshot.deleteMany({ itemId: { $in: old } });
   await Item.deleteMany({ _id: { $in: old } });
   if (args.has("--clear")) return console.log(`Removed ${old.length} sample items.`);
 
-  const { items, snapshots } = buildSample();
+  const sample = buildSample();
+  // LangChain has its real name here, so ingest may have stored it already.
+  const known = new Set(await Item.find({ sourceId: { $in: sample.items.map((item) => item.sourceId) } }).distinct("sourceId"));
+  const items = sample.items.filter((item) => !known.has(item.sourceId));
+  const added = new Set(items.map((item) => String(item._id)));
+  const snapshots = sample.snapshots.filter((snapshot) => added.has(String(snapshot.itemId)));
   await Item.insertMany(items);
   await MetricSnapshot.insertMany(snapshots);
   console.log(`Seeded ${items.length} sample items and ${snapshots.length} metric snapshots.`);

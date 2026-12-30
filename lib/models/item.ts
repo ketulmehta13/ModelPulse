@@ -35,6 +35,10 @@ const itemSchema = new Schema(
     aiTags: { type: [{ type: String, enum: AI_TAGS }], default: [] },
     license: { type: String },
     pipelineTag: { type: String },
+    // Repos only: main programming language in lower case, and ids from lib/frameworks.ts that the repo names.
+    // Not called "language": the text index would read that as the language the text is written in.
+    stack: { type: String },
+    frameworks: { type: [String], default: undefined },
     // Models only: number of parameters. Null once checked without finding a usable number.
     params: { type: Number },
     metrics: {
@@ -74,6 +78,8 @@ itemSchema.index({ title: "text", description: "text" }, { weights: { title: 5, 
 itemSchema.index({ type: 1, "trend.score": -1, _id: -1 });
 itemSchema.index({ "trend.score": -1, _id: -1 });
 itemSchema.index({ aiTags: 1, "trend.score": -1, _id: -1 });
+itemSchema.index({ stack: 1, "trend.score": -1, _id: -1 });
+itemSchema.index({ frameworks: 1, "trend.score": -1, _id: -1 });
 itemSchema.index({ publishedAt: -1 });
 itemSchema.index({ firstSeenAt: -1 });
 

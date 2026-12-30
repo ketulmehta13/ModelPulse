@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { cachedLicenses, listPage } from "@/lib/cached";
+import { cachedFrameworkCard, cachedLicenses, listPage } from "@/lib/cached";
 import { AI_TAGS, ITEM_TYPES } from "@/lib/constants";
 import { formatDate, tagLabel, TYPE_INFO } from "@/lib/display";
 import { first, parseFilters, parseTopics, withFilters, type SearchParams } from "@/lib/filters";
+import { frameworkNamed } from "@/lib/frameworks";
 import { breadcrumbs, pageMetadata } from "@/lib/seo";
 import { FitsField, FitsMine } from "../components/can-i-run-it";
+import { FrameworkPanel } from "../components/framework-panel";
 import { ItemList } from "../components/item-list";
 import { JsonLd } from "../components/json-ld";
 import { SearchBox } from "../components/search-box";
@@ -29,7 +31,10 @@ export default async function TrendingPage({ searchParams }: Props) {
   const params = await searchParams;
   const filters = parseFilters(params);
   const cursor = first(params.cursor);
-  const [page, licenses] = await Promise.all([listPage(filters, cursor), cachedLicenses()]);
+  const known = !cursor && (!filters.type || filters.type === "repo") ? frameworkNamed(filters.q) : undefined;
+  const [found, licenses, own] = await Promise.all([listPage(filters, cursor), cachedLicenses(), known ? cachedFrameworkCard({ repo: known.repo }) : null]);
+  // The framework itself is shown above the list.
+  const page = own ? { ...found, items: found.items.filter((item) => item.id !== own.id) } : found;
   const topicNames = parseTopics(filters.topics ?? "").map(tagLabel).join(", ");
   const filtered = Object.values(filters).some(Boolean);
   // Keep a license from the URL selectable even if it is too rare for the list.
@@ -45,6 +50,8 @@ export default async function TrendingPage({ searchParams }: Props) {
       {/* A plain form: filters live in the URL and work without JavaScript. */}
       <form key={`filters ${address}`} action="/trending" className={`${panel} mb-6 grid grid-cols-2 items-end gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6`}>
         {filters.topics && <input type="hidden" name="topics" value={filters.topics} />}
+        {filters.stack && <input type="hidden" name="stack" value={filters.stack} />}
+        {filters.framework && <input type="hidden" name="framework" value={filters.framework} />}
         {filters.since && <input type="hidden" name="since" value={filters.since} />}
         <div className="col-span-full">
           <label htmlFor="q" className={label}>Search</label>
@@ -108,11 +115,12 @@ export default async function TrendingPage({ searchParams }: Props) {
         </div>
       </form>
 
+      {own && known && <FrameworkPanel name={known.name} item={own} />}
       {page.items.length ? (
         <ItemList key={address} firstPage={page} filters={filters} path="/trending" />
       ) : (
         <p className={`${panel} p-6 text-center text-muted-foreground`}>
-          {filtered ? filters.fits && filters.type && filters.type !== "model" ? "“Runs on” works for models only. Set the type to Models." : filters.code && filters.type && filters.type !== "paper" ? "“Papers with code” works for papers only. Set the type to Papers." : "Nothing matches these filters. Try removing one." : "Nothing here yet. Check back after the next update."}
+          {own ? "Nothing else matches right now." : filtered ? filters.fits && filters.type && filters.type !== "model" ? "“Runs on” works for models only. Set the type to Models." : filters.code && filters.type && filters.type !== "paper" ? "“Papers with code” works for papers only. Set the type to Papers." : "Nothing matches these filters. Try removing one." : "Nothing here yet. Check back after the next update."}
         </p>
       )}
     </div>
