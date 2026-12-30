@@ -17,6 +17,13 @@ function Answer({ text, sources }: { text: string; sources: AskResult["sources"]
   });
 }
 
+/** With an answer only the pages it names, under their own numbers. Without one, everything that was found. */
+function toList({ answer, sources }: AskResult) {
+  const numbered = sources.map((source, index) => ({ ...source, number: index + 1 }));
+  const named = numbered.filter(({ number }) => answer?.includes(`[${number}]`));
+  return named.length ? named : numbered;
+}
+
 export function AskForm() {
   const [result, ask, waiting] = useActionState(askQuestion, null);
   return (
@@ -49,9 +56,9 @@ export function AskForm() {
               <>
                 <h3 className="mt-5 font-semibold">{result.answer ? "Based on" : "Have a look at"}</h3>
                 <ol className="mt-1 text-sm">
-                  {result.sources.map(({ title, path }, index) => (
+                  {toList(result).map(({ title, path, number }) => (
                     <li key={path} className="flex items-baseline gap-2">
-                      <span aria-hidden="true" className="w-5 shrink-0 text-muted-foreground tabular-nums">{index + 1}.</span>
+                      <span aria-hidden="true" className="w-5 shrink-0 text-muted-foreground tabular-nums">{number}.</span>
                       <Link href={path} prefetch={false} className={`${textLink} min-w-0 py-2.5 break-words`}>{title}</Link>
                     </li>
                   ))}
