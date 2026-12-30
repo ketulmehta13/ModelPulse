@@ -10,7 +10,7 @@ import { parseFilters, withFilters } from "@/lib/filters";
 import { FRAMEWORK_GUIDES, GROUP_EXPLAINED } from "@/lib/framework-guides";
 import { FRAMEWORK_GROUPS, FRAMEWORKS } from "@/lib/frameworks";
 import { ensureIndexes, Item, MetricSnapshot } from "@/lib/models";
-import { getBadge, getBest, getCards, getComparable, getCompared, getFrameworkCard, getFrameworks, getHistory, getHome, getIndexableItems, getItem, getMentions, getNews, getRelated, getSpotted, getTagCounts, listItems, suggestItems } from "@/lib/queries";
+import { getBadge, getBest, getCards, getComparable, getCompared, getFrameworkCard, getFrameworks, getHistory, getHome, getIndexableItems, getItem, getMentions, getNews, getRelated, getSearchWords, getSpotted, getTagCounts, listItems, suggestItems } from "@/lib/queries";
 import { parseIds, savedLink } from "@/lib/saved";
 import { nextVisit, parseVisit, VISIT_GAP_MS, visitText } from "@/lib/visit";
 import { isIndexable } from "@/lib/visibility";
@@ -128,6 +128,13 @@ describe("listItems", () => {
     expect(seen).toEqual(all);
     expect((await listItems({ q: "router", sort: "new" })).items).toHaveLength(all.length);
     await Promise.all(before.map(({ _id, ...item }) => Item.replaceOne({ _id }, item)));
+  });
+  it("knows the words to compare a mistyped search with", async () => {
+    const words = new Map(await getSearchWords());
+    expect(words.get("router")).toBeGreaterThan(1);
+    expect(words.has("ollama")).toBe(true);
+    // In one name only.
+    expect(words.has("tinyserve")).toBe(false);
   });
   it("pages through everything newest first, also when dates are equal", async () => {
     await Item.updateMany({ type: "paper" }, { publishedAt: new Date("2026-06-01") });

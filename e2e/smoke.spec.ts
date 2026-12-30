@@ -516,7 +516,7 @@ test("repos can be narrowed by language and framework", async ({ page }) => {
   await page.goto("/trending?q=lang+chain");
   await expect(about).toBeVisible();
   await page.goto("/repos?q=zzzz&stack=go");
-  await expect(page.getByText("No repos match these filters.")).toBeVisible();
+  await expect(page.getByText("Nothing found.")).toBeVisible();
 
   // On a tall monitor the footer of a short page still ends at the bottom of the screen.
   await page.setViewportSize({ width: 2560, height: 1440 });
@@ -631,6 +631,32 @@ test("the site is always dark, also for visitors who once chose light", async ({
   await expect(page.locator("html")).toHaveClass("dark");
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(11, 11, 12)");
   await expect(page.getByRole("button", { name: /light and dark/ })).toHaveCount(0);
+});
+
+test("a search that finds nothing leads on", async ({ page }) => {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    // The typing mistake is fixed, above the filters.
+    await page.goto("/trending?q=langchian");
+    const fixed = page.getByRole("status").getByRole("link", { name: "langchain", exact: true });
+    await expect(fixed).toBeInViewport();
+    expect(await fitsTheScreen(page)).toBe(true);
+    await fixed.click();
+    await expect(page).toHaveURL(/q=langchain$/);
+    await expect(page.getByRole("region", { name: "About LangChain" })).toBeVisible();
+  }
+  // Without a likely word there are still ways on, and the question is filled in but not sent.
+  await page.goto("/trending?q=zzzzqq");
+  await expect(page.getByText("Check the spelling")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Trending now" }).getByRole("listitem").first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Popular topics" }).getByRole("link").first()).toBeVisible();
+  await page.getByRole("region", { name: "Ask instead" }).getByRole("link").click();
+  await expect(page.getByLabel("Your question")).toHaveValue("What is zzzzqq?");
+  await expect(page.getByRole("region", { name: "Answer" })).toHaveCount(0);
+  // A filter that hides every match is named as the reason.
+  await page.goto("/trending?q=langchain&type=paper&license=mit");
+  await page.getByRole("link", { name: "Search everything for" }).click();
+  await expect(page).toHaveURL(/\/trending\?q=langchain$/);
 });
 
 test("the home page shows one search at a time", async ({ page }) => {
