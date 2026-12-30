@@ -12,6 +12,7 @@ import { FrameworkPanel } from "./framework-panel";
 import { GuideLink } from "./guide-link";
 import { ItemList } from "./item-list";
 import { JsonLd } from "./json-ld";
+import { DidYouMean, findOtherSearches, NothingFound } from "./nothing-found";
 import { RepoFilters } from "./repo-filters";
 import { SortLinks } from "./sort-links";
 
@@ -57,17 +58,19 @@ export async function TypePage({ type, searchParams }: { type: ItemType } & Prop
   // The framework itself is shown above the list.
   const shown = own ? { ...page, items: page.items.filter((item) => item.id !== own.id) } : page;
   const { plural, path } = TYPE_INFO[type];
+  const missed = choice.q && !cursor && !own && !shown.items.length ? { q: choice.q, found: await findOtherSearches(choice.q, type) } : undefined;
   return (
     <div className="py-8 sm:py-10">
       <JsonLd data={breadcrumbs([plural, path])} />
       <h1 className={pageTitle}>{type === "repo" ? repoTitle(choice) : plural}</h1>
-      <p className="mt-2 text-muted-foreground">{INTRO[type]}</p>
+      {missed ? <DidYouMean {...missed} path={path} /> : <p className="mt-2 text-muted-foreground">{INTRO[type]}</p>}
       <p className="mt-2 mb-3 max-w-3xl text-sm text-muted-foreground">{TYPE_EXPLAINED[type].what} <GuideLink />{type === "repo" && <> · <Link href="/frameworks" className={`${textLink} -my-3 inline-block py-3`}>AI frameworks explained</Link></>}</p>
       {type === "repo" && <RepoFilters filters={{ ...choice, sort }} />}
       <SortLinks path={path} keep={choice} newest={Boolean(sort)} withCode={type === "paper" ? Boolean(code) : undefined} />
       {own && known && <FrameworkPanel framework={known} item={own} />}
       {own && framework && shown.items.length > 0 && <h2 className={`${sectionTitle} mb-3`}>New projects that mention {known!.name}</h2>}
-      {shown.items.length === 0 && (Object.values(choice).some(Boolean) ? (
+      {missed && <NothingFound q={missed.q} type={type} />}
+      {!missed && shown.items.length === 0 && (Object.values(choice).some(Boolean) ? (
         <p className={`${panel} p-6 text-center text-muted-foreground`}>{own ? "No other repos match right now." : "No repos match these filters. Try removing one."}</p>
       ) : (
         <p className="text-muted-foreground">{filters.code ? "No papers with code yet." : "Nothing here yet."} Check back after the next update.</p>

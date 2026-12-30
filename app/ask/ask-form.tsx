@@ -24,14 +24,14 @@ function toList({ answer, sources }: AskResult) {
   return named.length ? named : numbered;
 }
 
-export function AskForm() {
+export function AskForm({ start }: { start?: string }) {
   const [result, ask, waiting] = useActionState(askQuestion, null);
   return (
     <>
       <form action={ask} className="mt-6 max-w-3xl">
         <div className="flex flex-wrap gap-3">
           <input name="question" aria-label="Your question" placeholder="For example: which model can describe photos?" maxLength={QUESTION_MAX}
-            key={result?.question} defaultValue={result?.question} autoComplete="off" className={`${field} min-w-0 flex-1 basis-full sm:basis-0`} />
+            key={result?.question} defaultValue={result?.question ?? start} autoComplete="off" className={`${field} min-w-0 flex-1 basis-full sm:basis-0`} />
           <button disabled={waiting} className={`${primaryButton} w-full disabled:cursor-wait disabled:opacity-60 sm:w-auto`}>{waiting ? "Thinking…" : "Ask"}</button>
         </div>
         <p className="mt-5 text-sm text-muted-foreground">Or try one of these:</p>

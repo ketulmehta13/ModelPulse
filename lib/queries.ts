@@ -12,6 +12,7 @@ import { DailyHistory, Digest, Item, MetricSnapshot, ModelPrice, MonthlyReport, 
 import { monthOf } from "./month";
 import type { PriceList, PriceRow } from "./prices";
 import { MAIN_METRIC } from "./scoring";
+import { wordsIn, type KnownWord } from "./similar";
 import { weekOf } from "./week";
 
 export const PAGE_SIZE = 24;
@@ -92,6 +93,18 @@ async function searchGroups(q: string): Promise<QueryFilter<ItemData>[]> {
     return { $or: [{ title: pattern }, { orgOrAuthors: pattern }] };
   });
   return [{ title: exact }, { $and: starts }, { $and: partial }, { _id: { $in: textMatches.map((item) => item._id) } }];
+}
+
+/** Words that a mistyped search can be compared with: those in several names, and every well-known framework. */
+export async function getSearchWords(): Promise<KnownWord[]> {
+  await connectDb();
+  const items = await Item.find({ status: "active" }).select("type title orgOrAuthors").lean();
+  const counts = new Map<string, number>();
+  // Authors of papers are left out: their names would only turn a typing mistake into a person.
+  for (const { type, title, orgOrAuthors } of items)
+    for (const word of new Set(wordsIn([title, ...(type === "paper" ? [] : orgOrAuthors)].join(" ")))) counts.set(word, (counts.get(word) ?? 0) + 1);
+  for (const { name } of FRAMEWORKS) for (const word of wordsIn(name)) counts.set(word, (counts.get(word) ?? 0) + 2);
+  return [...counts].filter(([, count]) => count > 1);
 }
 
 const inTopics = (topics: string): QueryFilter<ItemData> => ({ aiTags: { $in: parseTopics(topics) } });

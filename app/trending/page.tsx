@@ -10,6 +10,7 @@ import { FitsField, FitsMine } from "../components/can-i-run-it";
 import { FrameworkPanel } from "../components/framework-panel";
 import { ItemList } from "../components/item-list";
 import { JsonLd } from "../components/json-ld";
+import { DidYouMean, findOtherSearches, NothingFound } from "../components/nothing-found";
 import { SearchBox } from "../components/search-box";
 import { field, pageTitle, panel, primaryButton, secondaryButton } from "../ui";
 
@@ -40,12 +41,16 @@ export default async function TrendingPage({ searchParams }: Props) {
   // Keep a license from the URL selectable even if it is too rare for the list.
   const licenseOptions = [...new Set([...licenses, ...(filters.license ? [filters.license] : [])])];
   const address = withFilters("/trending", filters, cursor);
+  // These two filters fit one type only, so with another type nothing can match.
+  const clash = filters.fits && filters.type && filters.type !== "model" ? "“Runs on” works for models only. Set the type to Models."
+    : filters.code && filters.type && filters.type !== "paper" ? "“Papers with code” works for papers only. Set the type to Papers." : undefined;
+  const missed = filters.q && !cursor && !own && !clash && !page.items.length ? { q: filters.q, found: await findOtherSearches(filters.q) } : undefined;
 
   return (
     <div className="py-8 sm:py-10">
       <JsonLd data={breadcrumbs(["Trending", "/trending"])} />
       <h1 className={pageTitle}>{filters.q ? <>Results for “{filters.q}”</> : filters.since ? "New on ModelPulse" : filters.topics ? "Your topics" : filters.sort ? "Newest" : "Trending"}</h1>
-      <p className="mt-2 mb-6 text-muted-foreground">{filters.since ? `Found since ${formatDate(Number(filters.since))}, ${filters.sort ? "newest" : "fastest-growing"} first.` : filters.topics ? `${filters.sort ? "Newest" : "Trending"} in ${topicNames}.` : filters.sort ? "The latest models, papers and repos, newest first." : filters.q ? "Matching names first, then the fastest-growing that mention it." : "Ranked by recent growth, not total size."}</p>
+      {missed ? <DidYouMean {...missed} path="/trending" /> : <p className="mt-2 mb-6 text-muted-foreground">{filters.since ? `Found since ${formatDate(Number(filters.since))}, ${filters.sort ? "newest" : "fastest-growing"} first.` : filters.topics ? `${filters.sort ? "Newest" : "Trending"} in ${topicNames}.` : filters.sort ? "The latest models, papers and repos, newest first." : filters.q ? "Matching names first, then the fastest-growing that mention it." : "Ranked by recent growth, not total size."}</p>}
 
       {/* A plain form: filters live in the URL and work without JavaScript. */}
       <form key={`filters ${address}`} action="/trending" className={`${panel} mb-6 grid grid-cols-2 items-end gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6`}>
@@ -118,9 +123,9 @@ export default async function TrendingPage({ searchParams }: Props) {
       {own && known && <FrameworkPanel framework={known} item={own} />}
       {page.items.length ? (
         <ItemList key={address} firstPage={page} filters={filters} path="/trending" />
-      ) : (
+      ) : missed ? <NothingFound q={missed.q} /> : (
         <p className={`${panel} p-6 text-center text-muted-foreground`}>
-          {own ? "Nothing else matches right now." : filtered ? filters.fits && filters.type && filters.type !== "model" ? "“Runs on” works for models only. Set the type to Models." : filters.code && filters.type && filters.type !== "paper" ? "“Papers with code” works for papers only. Set the type to Papers." : "Nothing matches these filters. Try removing one." : "Nothing here yet. Check back after the next update."}
+          {own ? "Nothing else matches right now." : clash ?? (filtered ? "Nothing matches these filters. Try removing one." : "Nothing here yet. Check back after the next update.")}
         </p>
       )}
     </div>
