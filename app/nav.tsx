@@ -26,7 +26,7 @@ const tab = (active: boolean) =>
 export function Nav() {
   const pathname = usePath();
   const isIn = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
-  const inMore = !NAV.some(({ href, wide }) => !wide && isIn(href)) && MORE.some(({ href }) => isIn(href));
+  const inMore = !NAV.some(({ href, wide }) => !wide && isIn(href)) && MORE.some(({ links }) => links.some(({ href }) => isIn(href)));
   const inWide = NAV.some(({ href, wide }) => wide && isIn(href));
   return (
     <nav aria-label="Main" className="order-last flex w-full justify-between gap-1 text-sm font-medium max-[359px]:text-xs md:order-none md:w-auto md:gap-6">
@@ -41,20 +41,28 @@ export function Nav() {
         buttonClass={`flex gap-0.5 ${tab(inMore)} ${inWide ? "lg:border-b-transparent" : ""}`}
         className="max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain md:max-h-[calc(100dvh-4rem)]"
       >
-        <ul className={`${container} grid gap-x-4 py-3 sm:grid-cols-2 lg:grid-cols-3 lg:py-5`}>
-          {MORE.map(({ href, label, text, icon }) => (
-            <li key={href}>
-              <Link href={href} aria-current={pathname === href ? "page" : undefined}
-                className="-mx-2 flex min-h-11 items-start gap-3 rounded-lg px-2 py-2 hover:bg-muted aria-[current=page]:bg-muted lg:py-3">
-                <Icon name={icon} className="mt-0.5 size-4.5 shrink-0 text-link" />
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">{label}</span>
-                  <span className="block text-xs font-normal text-muted-foreground">{text}</span>
-                </span>
-              </Link>
-            </li>
+        <div className={`${container} grid gap-x-6 gap-y-2 py-3 md:grid-cols-3 md:py-5`}>
+          {MORE.map(({ heading, links }) => (
+            <section key={heading} aria-label={heading}>
+              <p aria-hidden="true" className="pt-1 text-xs font-medium text-muted-foreground md:pb-1">{heading}</p>
+              {/* Two short columns on phones. The descriptions come where there is room. */}
+              <ul className="grid grid-cols-2 gap-x-4 md:grid-cols-1">
+                {links.map(({ href, label, text, icon }) => (
+                  <li key={href}>
+                    <Link href={href} aria-current={pathname === href ? "page" : undefined}
+                      className="-mx-2 flex min-h-11 items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-muted aria-[current=page]:bg-muted md:items-start md:gap-3">
+                      <Icon name={icon} className="size-4.5 shrink-0 text-link md:mt-0.5" />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium">{label}</span>
+                        <span className="hidden text-xs font-normal text-muted-foreground md:block">{text}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       </HeaderPanel>
     </nav>
   );
