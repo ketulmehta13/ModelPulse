@@ -21,6 +21,9 @@ export interface NormalizedItem {
   /** Repos only: ids from lib/frameworks.ts that it names. */
   frameworks?: string[];
   pipelineTag?: string;
+  /** Models only: the model it was made from, and how: "quantized", "finetune", "adapter" or "merge". */
+  baseModel?: string;
+  baseKind?: string;
   /** Models only: the number of parameters, when it is known. */
   params?: number;
   /** Only the metrics this source knows about. */
@@ -31,6 +34,13 @@ export interface NormalizedItem {
   publishedAt: Date;
 }
 
+export interface Refreshed {
+  /** `raw` may have another name than `id` when something was renamed. */
+  found: { id: string; raw: unknown }[];
+  /** Deleted or made private at the source. */
+  gone: string[];
+}
+
 export interface Adapter {
   name: AdapterName;
   source: Source;
@@ -38,6 +48,10 @@ export interface Adapter {
   collect(): Promise<unknown[]>;
   /** Fetches specific items, so linked papers and repos exist even when they are not trending. */
   collectByIds?(ids: string[]): Promise<unknown[]>;
+  /** Asks for stored items one by one, to keep their numbers right. */
+  refresh?(ids: string[]): Promise<Refreshed>;
+  /** The type that `refresh` is for. */
+  refreshes?: ItemType;
   /** Throws if the item is malformed; returns null if it is valid but not worth keeping. */
   normalize(raw: unknown): NormalizedItem | null;
 }

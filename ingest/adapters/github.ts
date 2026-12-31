@@ -4,6 +4,7 @@ import { env } from "../../lib/env";
 import { FRAMEWORK_REPOS, frameworksIn, LANGUAGES } from "../../lib/frameworks";
 import { getJson, HttpError } from "../../lib/http";
 import { keepRelevant } from "../relevance";
+import { lookUp } from "../refresh";
 import { excerpt, findArxivIds } from "../text";
 import type { Adapter } from "../types";
 
@@ -110,6 +111,10 @@ export const github: Adapter = {
     }
     return found;
   },
+
+  refreshes: "repo",
+  // 451: blocked for legal reasons.
+  refresh: (names) => lookUp("github", names, (name) => getJson(`${API}/repos/${name}`, githubHeaders()), [404, 451]),
 
   normalize(raw) {
     const repo = repoSchema.parse(raw);

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DAY_MS } from "../../lib/constants";
 import { getJson, HttpError, huggingfaceHeaders } from "../../lib/http";
+import { lookUp } from "../refresh";
 import { excerpt, squash } from "../text";
 import type { Adapter } from "../types";
 
@@ -41,6 +42,13 @@ export const huggingfacePapers: Adapter = {
       }),
     );
     return days.flat();
+  },
+
+  refreshes: "paper",
+  // Papers that nobody shared on Hugging Face aren't there. They still exist on arXiv, so none of them is gone.
+  async refresh(ids) {
+    const { found } = await lookUp("huggingface-papers", ids, async (id) => ({ paper: await getJson(`https://huggingface.co/api/papers/${id}`, huggingfaceHeaders()) }), [404]);
+    return { found, gone: [] };
   },
 
   normalize(raw) {

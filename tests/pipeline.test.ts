@@ -17,6 +17,9 @@ import { repo } from "./fixtures/github";
 import { labelled, unlabelled } from "./fixtures/hf-models";
 import { arxivFeed, dailyPaper } from "./fixtures/papers";
 
+// The look-alike check reads READMEs from the internet.
+vi.mock("@/ingest/relevance", async (original) => ({ ...(await original<object>()), rawReadme: async () => "" }));
+
 let server: MongoMemoryServer;
 const day = (n: number) => new Date(Date.UTC(2026, 0, 1) + n * DAY_MS);
 const returning = (...raw: unknown[]): Adapter => ({ ...huggingfaceModels, collect: async () => raw });
@@ -28,6 +31,8 @@ beforeAll(async () => {
   await ensureIndexes();
 });
 beforeEach(async () => {
+  // These tests must never ask the real sources: refused at once, without another try.
+  vi.stubGlobal("fetch", async () => new Response("", { status: 403 }));
   vi.spyOn(console, "warn").mockImplementation(() => {});
   await Promise.all([Item.deleteMany({}), IngestRun.deleteMany({}), MetricSnapshot.deleteMany({}), DailyHistory.deleteMany({})]);
 });
@@ -327,22 +332,21 @@ describe("repos that were listed earlier", () => {
   const stored = (name: string) => Item.findOne({ sourceId: `org/${name}` }).orFail().lean();
 
   it("are asked for again once a day after the searches drop them", async () => {
-    const byIds = vi.fn(async (ids: string[]) => ids.map((id) => named(id.slice(4), 150)));
-    const run = (at: number, ...repos: unknown[]) => runPipeline([{ ...github, collect: async () => repos, collectByIds: byIds }], day(at));
+    const refresh = vi.fn(async (ids: string[]) => ({ found: ids.map((id) => ({ id, raw: named(id.slice(4), 150) })), gone: [] }));
+    const run = (at: number, ...repos: unknown[]) => runPipeline([{ ...github, collect: async () => repos, refresh }], day(at));
     await run(0, named("kept", 100), named("seen", 100));
     expect((await run(0.5, named("seen", 101))).rechecked).toBe(0);
     expect((await run(1, named("seen", 102))).rechecked).toBe(1);
-    expect(byIds.mock.calls).toEqual([[["org/kept"]]]);
+    expect(refresh.mock.calls).toEqual([[["org/kept"]]]);
     expect(await stored("kept")).toMatchObject({ metrics: { stars: 150 }, lastSeenAt: day(1), trend: { delta24h: 50 } });
   });
 
-  it("don't get a second page when they are renamed, and go stale when they are gone", async () => {
-    const run = (at: number, ...repos: unknown[]) => runPipeline([{ ...github, collect: async () => repos, collectByIds: async () => [named("new-name", 200)] }], day(at));
+  it("don't get a second page when they are renamed", async () => {
+    const run = (at: number, ...repos: unknown[]) => runPipeline([{ ...github, collect: async () => repos, refresh: async (ids) => ({ found: ids.filter((id) => id.endsWith("-name")).map((id) => ({ id, raw: named("new-name", 200) })), gone: [] }) }], day(at));
     await run(0, named("old-name", 100));
     await run(2, named("other", 100));
-    expect(await Item.distinct("sourceId")).toEqual(["org/old-name", "org/other"]);
-    await run(16, named("other", 100));
-    expect((await stored("old-name")).status).toBe("stale");
+    expect(await Item.distinct("sourceId")).toEqual(["org/new-name", "org/other"]);
+    expect(await stored("new-name")).toMatchObject({ slug: expect.stringContaining("old-name"), metrics: { stars: 200 } });
   });
 
   it("keep the day they were first listed and their stars then", async () => {

@@ -75,6 +75,10 @@ Models and repos with a blocked word in their name or tags, such as "uncensored"
 place in the digest. The words are in `ingest/blocklist.ts`. Removing a word doesn't bring back items that are already hidden. Copies of well-known
 projects under another account, and repos made in bulk with search-bait topics, are hidden the same way.
 
+`ingest/lookalikes.ts` reads each repo's README once a week and hides look-alikes of famous projects that come from one known template.
+`ingest/refresh.ts` asks again, once a day, for items the lists no longer return: numbers stay right, renamed projects keep their page, and
+deleted ones leave the lists. `ingest/labels.ts` corrects topics that can't be right, such as "open weights" on a program.
+
 Tags come from a fixed list. Simple rules in `lib/topics.ts` pick them until the AI step does.
 
 ### AI summaries

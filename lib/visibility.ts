@@ -6,6 +6,6 @@ export function isVisible(item: { status: ItemStatus }): boolean {
 }
 
 /** Search engines may index a page only once it has its own AI summary. */
-export function isIndexable(item: { status: ItemStatus; ai?: { summary?: string | null } | null }): boolean {
-  return isVisible(item) && Boolean(item.ai?.summary?.trim());
+export function isIndexable(item: { status: ItemStatus; goneAt?: Date | null; ai?: { summary?: string | null } | null }): boolean {
+  return isVisible(item) && !item.goneAt && Boolean(item.ai?.summary?.trim());
 }

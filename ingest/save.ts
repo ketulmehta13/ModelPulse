@@ -61,7 +61,7 @@ export async function saveItems(items: NormalizedItem[], now: Date): Promise<{ i
   );
 
   // Seen again, so no longer stale. Hidden items stay hidden.
-  await Item.updateMany({ ...sameItems(items), status: "stale", lastSeenAt: now }, { $set: { status: "active" } });
+  await Item.updateMany({ ...sameItems(items), status: "stale", lastSeenAt: now }, { $set: { status: "active" }, $unset: { goneAt: 1 } });
   return { inserted: result.upsertedCount, updated: result.matchedCount };
 }
 
