@@ -2,7 +2,7 @@ import type { IconName } from "./components/icons";
 
 export type ExploreLink = { href: string; label: string; text: string; icon: IconName };
 
-/** The pages that are not lists of models, papers or repos. The menu shows them all and the home page these eight. */
+/** The pages that are not lists of models, papers or repos. The home page shows these eight, the menu a few more. */
 export const TOOLS: ExploreLink[] = [
   { href: "/ask", label: "Ask about AI", text: "A short answer in plain English, with its sources", icon: "message" },
   { href: "/stack", label: "Stack finder", text: "Four questions, and you know which tools to use", icon: "layers" },
@@ -14,14 +14,28 @@ export const TOOLS: ExploreLink[] = [
   { href: "/guide", label: "Beginner's guide", text: "AI words and numbers in plain English", icon: "bookOpen" },
 ];
 
-export const MORE: ExploreLink[] = [
-  ...TOOLS,
-  { href: "/compare/repos", label: "Compare repo growth", text: "See which project is growing faster", icon: "trendingUp" },
-  { href: "/compare/frameworks", label: "Framework vs framework", text: "LangChain or LlamaIndex? Short, clear answers", icon: "scale" },
-  { href: "/weekly", label: "Weekly digest", text: "The fastest growers of each week", icon: "calendar" },
-  { href: "/spotted", label: "Spotted early", text: "Small projects we found before they grew", icon: "eye" },
-  { href: "/guide#topics", label: "All topics", text: "Agents, vision, robotics and more", icon: "link" },
-  { href: "/saved", label: "Saved items", text: "Your own list. We mark what suddenly grows", icon: "bookmark" },
-  { href: "/rss", label: "RSS feeds", text: "Follow the site in your news reader", icon: "rss" },
-  { href: "/about", label: "About", text: "How ModelPulse works and where its data comes from", icon: "shieldCheck" },
+const tool = (href: string) => TOOLS.find((link) => link.href === href)!;
+
+/**
+ * The "More" menu, short enough for a small phone. Left out on purpose: saved items have their own icon in the header,
+ * the other comparisons are tabs on /compare, and RSS is in the footer.
+ */
+export const MORE: { heading: string; links: ExploreLink[] }[] = [
+  { heading: "Find and choose", links: [tool("/ask"), tool("/stack"), tool("/best"), tool("/prices")] },
+  {
+    heading: "What's new",
+    links: [
+      { href: "/weekly", label: "Weekly digest", text: "The fastest growers of each week", icon: "calendar" },
+      tool("/monthly"),
+      { href: "/spotted", label: "Spotted early", text: "Small projects we found before they grew", icon: "eye" },
+      { href: "/guide#topics", label: "All topics", text: "Agents, vision, robotics and more", icon: "link" },
+    ],
+  },
+  {
+    heading: "Learn and compare",
+    links: [
+      tool("/compare"), tool("/frameworks"), tool("/guide"),
+      { href: "/about", label: "About", text: "How ModelPulse works and where its data comes from", icon: "shieldCheck" },
+    ],
+  },
 ];

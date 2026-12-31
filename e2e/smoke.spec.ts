@@ -586,16 +586,16 @@ test("every page can be found from the header, on every screen", async ({ page }
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const more = page.getByRole("navigation", { name: "Main" }).locator("summary");
-  const panel = page.getByRole("navigation", { name: "Main" }).locator("details ul");
+  const panel = page.getByRole("navigation", { name: "Main" }).locator("details > div");
 
   for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1024, 768], [1440, 900], [2560, 1440]] as const) {
     await page.setViewportSize({ width, height });
     await page.goto("/papers");
     await more.click();
     const links = panel.getByRole("link");
-    await expect(links).toHaveCount(16);
-    // The last link can be reached, by scrolling inside the menu on a small phone.
-    await links.last().scrollIntoViewIfNeeded();
+    await expect(links).toHaveCount(12);
+    // All of it fits, without scrolling, also on a small phone.
+    await expect(links.first()).toBeInViewport({ ratio: 1 });
     await expect(links.last()).toBeInViewport({ ratio: 1 });
     expect(await fitsTheScreen(page), `menu at ${width}`).toBe(true);
     await page.keyboard.press("Escape");
