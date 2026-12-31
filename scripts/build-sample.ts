@@ -35,7 +35,7 @@ function sampleAi(item: SampleItem, now: Date) {
   if (item.pending) return undefined;
   const what = { model: "an AI model", paper: "a research paper", repo: "an open-source project" }[item.type];
   return {
-    summary: `${item.name} is ${what} made up for local testing. ${item.description} Real summaries replace this text once the AI step runs.`,
+    summary: `${item.name} is ${what} made up for local testing. ${item.description} Real summaries, with words such as "context window", replace this text once the AI step runs.`,
     whyItMatters: "It shows how a finished page looks before any real data is collected.",
     level: item.level,
     model: "sample",
@@ -82,6 +82,7 @@ export function buildSample(now = new Date()) {
       pipelineTag: s.pipelineTag,
       stack: s.language?.toLowerCase(),
       frameworks: s.frameworks,
+      ...(s.name === "Router-8B-Instruct" && { baseModel: "sample-kitelab/AskFirst-70B", baseKind: "finetune" }),
       params: s.billions && s.billions * 1e9,
       metrics: metricsAt(s, 0),
       trend: { score, delta24h, delta7d },

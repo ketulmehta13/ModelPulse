@@ -27,7 +27,8 @@ export const readsAsRelevant = ({ name, description, topics = [] }: Candidate) =
 export const readmeIsAboutAi = (markdown: string) =>
   (readmeText(markdown).slice(0, README_START).match(AI_IN_README) ?? []).length >= README_MENTIONS;
 
-async function readme(name: string): Promise<string> {
+/** A README as it was written. Empty when there is none. */
+export async function rawReadme(name: string): Promise<string> {
   try {
     // This address has no hourly limit, unlike GitHub's API.
     return await (await withRetry(() => fetchOnce(`https://raw.githubusercontent.com/${name}/HEAD/README.md`), { retries: 1 })).text();
@@ -38,7 +39,7 @@ async function readme(name: string): Promise<string> {
 }
 
 /** Keeps AI projects and developer tools. Repos that don't say so in their description or topics are judged by their README. */
-export async function keepRelevant<T extends Candidate>(repos: T[], getReadme = readme): Promise<T[]> {
+export async function keepRelevant<T extends Candidate>(repos: T[], getReadme = rawReadme): Promise<T[]> {
   const unclear = repos.filter((repo) => !readsAsRelevant(repo));
   const accepted = new Set(repos.filter(readsAsRelevant));
   for (let i = 0; i < unclear.length; i += AT_ONCE) {

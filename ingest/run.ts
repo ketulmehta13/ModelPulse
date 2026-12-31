@@ -10,6 +10,7 @@ import { siteUrl } from "../lib/site";
 import { adapters } from "./adapters";
 import { saveDigest } from "./digest";
 import { enrichItems } from "./enrich";
+import { correctTopics } from "./labels";
 import { saveMonthly } from "./monthly";
 import { runPipeline } from "./pipeline";
 import { savePrices } from "./prices";
@@ -91,6 +92,7 @@ async function main() {
   const collected = chosen.length === 0 || (await collect(chosen));
   if (chosen.some((adapter) => adapter.source === "huggingface")) await addSizes();
   const summarised = (only && only !== SUMMARIES) || (await summarise());
+  await extra("corrected topics", correctTopics);
   console.log(`weekly digest: ${await saveDigest(new Date())} items`);
   await extra("monthly report", () => saveMonthly(new Date()));
   await extra("prices and scores", () => savePrices(new Date()));

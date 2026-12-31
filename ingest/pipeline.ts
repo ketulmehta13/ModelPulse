@@ -1,9 +1,11 @@
 import type { AdapterName } from "../lib/constants";
-import { IngestRun, Item } from "../lib/models";
+import { IngestRun } from "../lib/models";
 import { hideBlocked } from "./blocklist";
 import { dedupe } from "./dedupe";
 import { recordHistory } from "./history";
 import { linkItems, missingPaperIds } from "./link";
+import { hideLookalikes } from "./lookalikes";
+import { recheckItems } from "./refresh";
 import { markStale, saveItems } from "./save";
 import { scoreItems, snapshotMetrics } from "./score";
 import { noteSpotted } from "./spotted";
@@ -85,30 +87,11 @@ async function saveCitedPapers(adapters: Adapter[], now: Date): Promise<number> 
   return (await saveItems(papers, now)).inserted;
 }
 
-/** A little under a day, so that each repo is asked for once a day even when runs start late. */
-const RECHECK_AFTER_MS = 20 * 3_600_000;
-const RECHECK_PER_RUN = 600;
-
-/**
- * Asks again for repos that the searches no longer return, so their history doesn't stop when they grow older or slower.
- * Repos that are gone, renamed or archived aren't returned, and become stale after a while.
- */
-async function recheckRepos(adapters: Adapter[], now: Date): Promise<number> {
-  const adapter = adapters.find((a) => a.source === "github" && a.collectByIds);
-  if (!adapter) return 0;
-  const due = await Item.find({ type: "repo", status: "active", lastSeenAt: { $lt: new Date(now.getTime() - RECHECK_AFTER_MS) } })
-    .sort({ lastSeenAt: 1 }).limit(RECHECK_PER_RUN).select("sourceId").lean();
-  const asked = new Set(due.map(({ sourceId }) => sourceId));
-  // A renamed repo may come back under its new name, which would make a second page for it.
-  const found = (await fetchLinked(adapter, [...asked])).filter(({ sourceId }) => asked.has(sourceId));
-  return (await saveItems(found, now)).updated;
-}
-
 /** One failing source never stops the others. Check `error` on each report. */
 export async function runPipeline(adapters: Adapter[], now = new Date()) {
   const results = await Promise.all(adapters.map(collectFrom));
 
-  let totals = { inserted: 0, updated: 0, paperRepos: 0, cited: 0, rechecked: 0, blocked: 0, stale: 0, linked: 0, snapshots: 0, scored: 0, history: 0, spotted: 0 };
+  let totals = { inserted: 0, updated: 0, paperRepos: 0, cited: 0, rechecked: 0, renamed: 0, gone: 0, blocked: 0, lookalikes: 0, stale: 0, linked: 0, snapshots: 0, scored: 0, history: 0, spotted: 0 };
   try {
     const items = dedupe(results.flatMap((r) => r.items));
     const saved = await saveItems(items, now);
@@ -120,8 +103,9 @@ export async function runPipeline(adapters: Adapter[], now = new Date()) {
       ...saved,
       paperRepos: await savePaperRepos(adapters, items, now),
       cited: await saveCitedPapers(adapters, now),
-      rechecked: failed.has("github") ? 0 : await recheckRepos(adapters, now),
+      ...(await recheckItems(adapters, failed, now)),
       blocked: await hideBlocked(),
+      lookalikes: healthy.includes("github") ? await hideLookalikes(now) : 0,
       stale: await markStale(healthy, now),
       linked: await linkItems(),
       snapshots: await snapshotMetrics(now),

@@ -428,10 +428,16 @@ export async function getBadge(slug: string): Promise<BadgeData | null> {
 
 const SITEMAP_LIMIT = 50_000;
 
-/** Items search engines may index: visible, with their own summary. Matches isIndexable(). */
+/** The page of the model that another one was made from. */
+export async function getModelSlug(sourceId: string): Promise<string | undefined> {
+  await connectDb();
+  return (await Item.findOne({ type: "model", source: "huggingface", sourceId, status: { $ne: "hidden" } }).select("slug").lean())?.slug;
+}
+
+/** Items search engines may index: visible, not deleted at their source, with their own summary. Matches isIndexable(). */
 export async function getIndexableItems(): Promise<Pick<StoredItem, "type" | "slug" | "ai">[]> {
   await connectDb();
-  return Item.find({ status: { $ne: "hidden" }, "ai.summary": { $exists: true } })
+  return Item.find({ status: { $ne: "hidden" }, goneAt: { $exists: false }, "ai.summary": { $exists: true } })
     .sort({ "ai.generatedAt": -1 }).limit(SITEMAP_LIMIT).select("type slug ai.generatedAt").lean() as Promise<StoredItem[]>;
 }
 

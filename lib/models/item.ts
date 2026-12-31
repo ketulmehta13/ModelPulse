@@ -41,6 +41,9 @@ const itemSchema = new Schema(
     frameworks: { type: [String], default: undefined },
     // Models only: number of parameters. Null once checked without finding a usable number.
     params: { type: Number },
+    // Models only: the model it was made from, and how. See ingest/types.ts.
+    baseModel: { type: String },
+    baseKind: { type: String },
     metrics: {
       likes: { type: Number, default: 0, min: 0 },
       downloads: { type: Number, default: 0, min: 0 },
@@ -67,6 +70,10 @@ const itemSchema = new Schema(
     firstSeenAt: { type: Date, required: true },
     // Repos only: the first day we listed it and its stars then. Written once by ingest/spotted.ts.
     spotted: { type: new Schema({ at: { type: Date, required: true }, stars: { type: Number, required: true } }, { _id: false }) },
+    // When its source said that it no longer exists.
+    goneAt: { type: Date },
+    // Repos only: when its README was last checked by ingest/lookalikes.ts.
+    readmeCheckedAt: { type: Date },
     lastSeenAt: { type: Date, required: true },
     status: { type: String, enum: ITEM_STATUSES, default: "active" },
   },

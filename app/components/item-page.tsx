@@ -7,10 +7,11 @@ import { SPOTTED, type ItemType } from "@/lib/constants";
 import { codeUrl, formatDate, formatNumber, formatOwners, formatTimes, itemPath, metricWord, tagLabel, TYPE_INFO } from "@/lib/display";
 import { LEVEL_EXPLAINED, METRIC_EXPLAINED, TAG_EXPLAINED, TYPE_EXPLAINED } from "@/lib/explain";
 import { findFramework, findGroup, frameworkOf, frameworkPath, languagePath, storedLanguage } from "@/lib/frameworks";
-import { getCosts, getHistory, getItem, getRelated, listItems } from "@/lib/queries";
+import { getCosts, getHistory, getItem, getModelSlug, getRelated, listItems } from "@/lib/queries";
 import { itemDescription, itemJsonLd, itemTitle, pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import { isIndexable } from "@/lib/visibility";
+import { wordsIn } from "@/lib/words";
 import { chip, pageTitle, panel, primaryButton, secondaryButton, sectionTitle, textLink } from "../ui";
 import { TagList, TypeBadge } from "./badges";
 import { Breadcrumb } from "./breadcrumb";
@@ -25,6 +26,10 @@ import { JsonLd } from "./json-ld";
 import { SaveButton } from "./save-button";
 import { ShareLink } from "./share-link";
 import { AgeNote } from "./time-ago";
+
+const MADE_FROM: Record<string, string> = {
+  quantized: "A compressed copy of", finetune: "Trained further from", adapter: "An add-on for", merge: "A mix of several models, including",
+};
 
 export type SlugParams = { params: Promise<{ slug: string }> };
 
@@ -59,12 +64,16 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
   if (!item) notFound();
 
   const framework = type === "repo" ? frameworkOf(item.sourceId) : undefined;
-  const [history, related, users, costs] = await Promise.all([
+  const [history, related, users, costs, baseSlug] = await Promise.all([
     getHistory({ id: String(item._id), type }), getRelated(item), framework ? listItems({ type, framework: framework.id }, undefined, 6) : null,
     type === "model" ? getCosts([item.sourceId]) : null,
+    item.baseModel ? getModelSlug(item.baseModel) : undefined,
   ]);
   const language = storedLanguage(item.stack);
   const cost = costs?.[item.sourceId];
+  const [baseOwner, baseName] = item.baseModel?.split("/") ?? [];
+  const madeFrom = baseName && MADE_FROM[item.baseKind ?? ""];
+  const words = item.ai ? wordsIn(`${item.ai.summary} ${item.ai.whyItMatters}`) : [];
   // Links to similar repos: same language, same kind of framework, or same framework named.
   const lists = [
     ...(language ? [{ name: language.name, href: languagePath(language.id) }] : []),
@@ -98,7 +107,7 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
         <div className="flex flex-wrap items-center gap-2">
           <TypeBadge type={type} />
           {item.ai && <span className={`${chip} capitalize`}>{item.ai.level}</span>}
-          {item.license && <span className={chip}>License: {item.license}</span>}
+          {item.license && <span className={chip}>License: {item.license === "other" ? "own rules" : item.license}</span>}
           {lists.map(({ name, href }) => (
             <Link key={href} href={href} prefetch={false} className={`${chip} relative after:absolute after:-inset-x-1 after:-inset-y-2 hover:text-foreground`}>{name}</Link>
           ))}
@@ -108,6 +117,20 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
           {item.orgOrAuthors.length > 0 && <>By {formatOwners(item.orgOrAuthors)} · </>}
           Published <time dateTime={item.publishedAt.toISOString()}>{formatDate(item.publishedAt)}</time><AgeNote date={item.publishedAt.toISOString()} />
         </p>
+        {madeFrom && (
+          <p className="mt-2 text-sm break-words">
+            {madeFrom}{" "}
+            {baseSlug
+              ? <Link href={itemPath({ type: "model", slug: baseSlug })} className={`${textLink} -my-3 inline-block py-3`}>{baseName}</Link>
+              : <a href={`https://huggingface.co/${item.baseModel}`} target="_blank" rel="noopener" className={`${textLink} -my-3 inline-block py-3`}>{baseName}</a>}
+            {baseOwner !== item.orgOrAuthors[0] && <> by {baseOwner}. {baseOwner} did not make this version.</>}
+          </p>
+        )}
+        {item.goneAt && (
+          <p role="status" className={`${panel} mt-4 max-w-3xl p-4 text-sm`}>
+            Its owner has removed this {info.label.toLowerCase()} or made it private, so the link below may not work. We noticed on {formatDate(item.goneAt)}.
+          </p>
+        )}
         <div className="mt-5 flex flex-wrap items-start gap-3">
           <a href={item.url} target="_blank" rel="noopener" className={primaryButton}>
             {info.open}<span className="sr-only"> (opens in a new tab)</span>
@@ -144,7 +167,17 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
             </p>
           </>
         )}
-        <TagList tags={[...item.aiTags]} className="mt-4" />
+        {words.length > 0 && (
+          <details className="mt-3 max-w-3xl text-sm">
+            <summary className="w-fit cursor-pointer py-3 text-muted-foreground hover:text-foreground">Hard words, explained ({words.length})</summary>
+            <dl className="grid gap-x-8 gap-y-3 pt-1 pb-2 sm:grid-cols-2">
+              {words.map(({ word, meaning }) => (
+                <div key={word}><dt className="font-semibold">{word}</dt><dd className="mt-0.5 leading-relaxed text-muted-foreground">{meaning}</dd></div>
+              ))}
+            </dl>
+          </details>
+        )}
+        <TagList tags={[...item.aiTags]} className="mt-2" />
       </section>
 
       {type === "model" && <CanIRunIt params={item.params} />}

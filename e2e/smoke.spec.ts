@@ -765,6 +765,10 @@ test("prices can be sorted and searched, and appear on the model's page", async 
   expect(await fitsTheScreen(page)).toBe(true);
   await list.getByRole("link", { name: "Router-8B-Instruct" }).click();
   await expect(page.getByRole("region", { name: "Use it without a strong computer" })).toContainText("score of 1,390");
+  await expect(page.getByRole("main")).toContainText("Trained further from AskFirst-70B by sample-kitelab.");
+  await page.getByText("Hard words, explained").click();
+  await expect(page.getByText("How much text a model can take into account at once.")).toBeVisible();
+  expect(await fitsTheScreen(page)).toBe(true);
   await expect(page.getByRole("img", { name: /^Price of 1,000 answers went from/ })).toBeVisible();
   await page.getByRole("link", { name: "Compare", exact: true }).last().click();
   await expect(page.getByRole("row", { name: /1,000 answers through a service/ })).toContainText("About $");

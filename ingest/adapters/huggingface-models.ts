@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getJson, huggingfaceHeaders } from "../../lib/http";
+import { lookUp } from "../refresh";
 import { parameterCount, SIZE_FIELDS, sizeSchema } from "../size";
 import { excerpt } from "../text";
 import type { Adapter } from "../types";
@@ -32,6 +33,12 @@ function describe(task: string | undefined, owner: string | undefined, license: 
   return excerpt(`${kind.charAt(0).toUpperCase()}${kind.slice(1)}${by}${terms}.`);
 }
 
+/** From tags such as "base_model:quantized:Qwen/Qwen4-35B". */
+function baseOf(tags: string[], id: string) {
+  const [, baseKind, baseModel] = tags.map((tag) => /^base_model:(quantized|finetune|adapter|merge):([\w.-]+\/[\w.-]+)$/.exec(tag)).find((match) => match && match[2] !== id) ?? [];
+  return baseModel ? { baseModel, baseKind } : {};
+}
+
 export const huggingfaceModels: Adapter = {
   name: "huggingface-models",
   source: "huggingface",
@@ -44,6 +51,10 @@ export const huggingfaceModels: Adapter = {
     );
     return pages.flat();
   },
+
+  refreshes: "model",
+  // 401: how Hugging Face answers for models that don't exist or are private.
+  refresh: (ids) => lookUp("huggingface-models", ids, (id) => getJson(`${API}/${id}?${FIELDS}&${SIZE_FIELDS}`, huggingfaceHeaders()), [401, 404, 410, 451]),
 
   normalize(raw) {
     const model = modelSchema.parse(raw);
@@ -67,6 +78,7 @@ export const huggingfaceModels: Adapter = {
       tags: [...new Set(model.tags.filter((tag) => !tag.includes(":")))].slice(0, 50),
       license,
       pipelineTag: model.pipeline_tag,
+      ...baseOf(model.tags, model.id),
       params: parameterCount(sizeSchema.parse(raw)),
       metrics: { likes: model.likes, downloads: model.downloads },
       arxivIds: [...new Set(model.tags.flatMap((tag) => ARXIV_TAG.exec(tag)?.[1] ?? []))],
