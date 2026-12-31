@@ -4,14 +4,18 @@ import { useId, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { axis } from "@/lib/chart";
 import { DAY_MS, type ItemType } from "@/lib/constants";
 import { formatCompact, formatDate, formatNumber } from "@/lib/display";
+import { formatUsd } from "@/lib/prices";
 import type { HistoryPoint } from "@/lib/queries";
 
 const TONE: Record<ItemType, string> = { model: "text-tone-model", paper: "text-tone-paper", repo: "text-tone-repo" };
 
 const RECENT_DAYS = 30;
 
-/** One line, one axis. Labels are HTML so they keep their size when the chart shrinks. */
-export function GrowthChart({ points: all, type, metric }: { points: HistoryPoint[]; type: ItemType; metric: string }) {
+/**
+ * One line, one axis. Labels are HTML so they keep their size when the chart shrinks.
+ * `money`: a price in dollars that stays the same until the next point, drawn as steps from zero.
+ */
+export function GrowthChart({ points: all, type, metric, money = false }: { points: HistoryPoint[]; type: ItemType; metric: string; money?: boolean }) {
   const titleId = useId();
   const [active, setActive] = useState<number | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -19,16 +23,17 @@ export function GrowthChart({ points: all, type, metric }: { points: HistoryPoin
   const recentFrom = Date.parse(all.at(-1)!.date) - RECENT_DAYS * DAY_MS;
   const recent = all.filter((point) => Date.parse(point.date) >= recentFrom);
   // The choice appears only when it changes something. After a long gap one point is left, which makes no line.
-  const canChoose = recent.length > 1 && recent.length < all.length;
+  const canChoose = !money && recent.length > 1 && recent.length < all.length;
   const points = canChoose && !showAll ? recent : all;
 
-  const { min, max, ticks } = axis(points.map((point) => point.value));
+  const { min, max, ticks } = money ? axis([0, ...points.map((point) => point.value)], 3, 1e-6) : axis(points.map((point) => point.value));
+  const format = money ? formatUsd : formatNumber;
   const times = points.map((point) => Date.parse(point.date));
   const start = times[0]!;
   const span = times.at(-1)! - start || 1;
   const x = (index: number) => ((times[index]! - start) / span) * 100;
   const y = (value: number) => 100 - ((value - min) / (max - min)) * 100;
-  const line = points.map((point, i) => `${i ? "L" : "M"}${x(i).toFixed(2)} ${y(point.value).toFixed(2)}`).join("");
+  const line = points.map((point, i) => `${i ? (money ? `H${x(i).toFixed(2)}L` : "L") : "M"}${x(i).toFixed(2)} ${y(point.value).toFixed(2)}`).join("");
   const last = points.length - 1;
   const marked = active ?? last;
   const point = points[marked]!;
@@ -50,7 +55,7 @@ export function GrowthChart({ points: all, type, metric }: { points: HistoryPoin
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
         <span id={titleId} className="font-medium">{metric} over time</span>
         <span className="text-muted-foreground" aria-live="polite">
-          {formatDate(point.date)}: <strong className="font-semibold text-foreground">{formatNumber(point.value)}</strong>
+          {formatDate(point.date)}: <strong className="font-semibold text-foreground">{format(point.value)}</strong>
         </span>
       </figcaption>
       {canChoose && (
@@ -73,14 +78,14 @@ export function GrowthChart({ points: all, type, metric }: { points: HistoryPoin
       <div className="mt-4 flex gap-3">
         <div aria-hidden="true" className="relative h-44 w-10 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
           {ticks.map((tick) => (
-            <span key={tick} className="absolute right-0 -translate-y-1/2" style={{ top: `${y(tick)}%` }}>{formatCompact(tick)}</span>
+            <span key={tick} className="absolute right-0 -translate-y-1/2" style={{ top: `${y(tick)}%` }}>{money ? formatUsd(tick) : formatCompact(tick)}</span>
           ))}
         </div>
         <div className="min-w-0 flex-1 pr-1.5">
           <div
             className={`relative h-44 touch-pan-y ${TONE[type]}`}
             role="img"
-            aria-label={`${metric} went from ${formatNumber(points[0]!.value)} on ${formatDate(points[0]!.date)} to ${formatNumber(points[last]!.value)} on ${formatDate(points[last]!.date)}. Use the left and right arrow keys to read each day.`}
+            aria-label={`${metric} went from ${format(points[0]!.value)} on ${formatDate(points[0]!.date)} to ${format(points[last]!.value)} on ${formatDate(points[last]!.date)}. Use the left and right arrow keys to read each ${money ? "price" : "day"}.`}
             tabIndex={0}
             onPointerMove={follow}
             onPointerDown={follow}
@@ -117,7 +122,7 @@ export function GrowthChart({ points: all, type, metric }: { points: HistoryPoin
               {points.toReversed().map((row) => (
                 <tr key={row.date} className="border-t border-border">
                   <td className="py-1">{formatDate(row.date)}</td>
-                  <td className="py-1 text-right">{formatNumber(row.value)}</td>
+                  <td className="py-1 text-right">{format(row.value)}</td>
                 </tr>
               ))}
             </tbody>

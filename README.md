@@ -140,6 +140,9 @@ Growth comes from `dailyhistories`: items published that month count from zero, 
 Hugging Face (CC BY 4.0, credited on `/prices`). They are matched by name, and only when the version is certain; otherwise the page says
 "Not tested". If a list can't be fetched, the old numbers stay and the run still succeeds.
 
+`pricehistories` keeps the first price of every model and each later change, for good. `/prices` compares today with 30 days ago and shows a chart
+for each changed model; the model's own page shows the same chart.
+
 ### Social posts
 
 `ingest/social.ts` posts the top model, paper and repo once a day, in the first run after 13:00 UTC, to every network whose two keys are set

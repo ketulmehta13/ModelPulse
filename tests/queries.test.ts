@@ -499,4 +499,8 @@ describe("axis", () => {
   ])("%j", (values, expected) => {
     expect(axis(values)).toEqual(expected);
   });
+  it("has small steps for prices", () => {
+    expect(axis([0, 0.28], 3, 1e-6)).toEqual({ min: 0, max: 0.3, ticks: [0, 0.1, 0.2, 0.3] });
+    expect(axis([0, 0.00007], 3, 1e-6).ticks).toEqual([0, 0.00005, 0.0001]);
+  });
 });

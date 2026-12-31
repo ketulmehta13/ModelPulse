@@ -6,13 +6,14 @@ import { ANSWER, answersCost, CLOSE, filterPrices, formatUsd, highlights, parseP
 import { pageMetadata, questionsJsonLd } from "@/lib/seo";
 import { Breadcrumb } from "../components/breadcrumb";
 import { JsonLd } from "../components/json-ld";
+import { PriceChanges } from "../components/price-changes";
 import { chip, field, pageTitle, panel, primaryButton, secondaryButton, sectionTitle, textLink } from "../ui";
 
 type Props = { searchParams: Promise<SearchParams> };
 
 export const metadata = pageMetadata({
   title: "AI Model Prices and Test Scores Compared | ModelPulse",
-  description: "What GPT, Claude, Gemini and open AI models cost, next to how people rate their answers. Sort by score, price or length, updated every day.",
+  description: "What GPT, Claude, Gemini and open AI models cost, next to how people rate their answers. See which got cheaper, updated every day.",
   path: "/prices",
 });
 
@@ -72,7 +73,7 @@ function Row({ row, coding }: { row: PriceRow; coding: boolean }) {
 
 export default async function PricesPage({ searchParams }: Props) {
   const filters = parsePriceFilters(await searchParams);
-  const { rows, updatedAt, scoredAt } = await cachedPrices();
+  const { rows, updatedAt, scoredAt, changes, since } = await cachedPrices();
   const found = filterPrices(rows, filters);
   const shown = filters.all ? found : found.slice(0, SHOWN);
   const top = highlights(rows);
@@ -90,6 +91,8 @@ export default async function PricesPage({ searchParams }: Props) {
           {top.open && <Highlight label="Best you can download" row={top.open} note="Open: run it yourself, or use it through a service." />}
         </ul>
       )}
+
+      {rows.length > 0 && <PriceChanges changes={changes} since={since} />}
 
       <section id="list" className="mt-10 scroll-mt-28 lg:scroll-mt-20">
         <h2 className={sectionTitle}>All models</h2>

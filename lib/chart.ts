@@ -1,13 +1,16 @@
-/** Round axis steps (1, 2, 5, 10, 20...) that enclose the data. Whole numbers only. */
-export function axis(values: number[], wanted = 3): { min: number; max: number; ticks: number[] } {
+/** 0.30000000000000004 is 0.3. */
+const tidy = (value: number) => Number(value.toPrecision(12));
+
+/** Round axis steps (1, 2, 5, 10, 20...) that enclose the data. Whole numbers only, unless a smaller step is allowed. */
+export function axis(values: number[], wanted = 3, smallest = 1): { min: number; max: number; ticks: number[] } {
   const low = Math.min(...values);
   const high = Math.max(...values);
-  const rough = Math.max(1, (high - low) / wanted);
+  const rough = Math.max(smallest, (high - low) / wanted);
   const power = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 5, 10].map((n) => n * power).find((n) => n >= rough)!;
-  const min = Math.floor(low / step) * step;
-  const max = Math.max(Math.ceil(high / step) * step, min + step);
-  const ticks = Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => min + i * step);
+  const step = [1, 2, 5, 10].map((n) => tidy(n * power)).find((n) => n >= rough) ?? 10 * power;
+  const min = tidy(Math.floor(low / step) * step);
+  const max = tidy(Math.max(Math.ceil(high / step) * step, min + step));
+  const ticks = Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => tidy(min + i * step));
   return { min, max, ticks };
 }
 

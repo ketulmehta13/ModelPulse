@@ -10,9 +10,9 @@ import { FRAMEWORK_GUIDES } from "@/lib/framework-guides";
 import { findBest } from "@/lib/best";
 import { HttpError } from "@/lib/http";
 import { getLlm } from "@/lib/llm";
-import { DailyHistory, ensureIndexes, Item, ModelPrice, MonthlyReport, SocialPost } from "@/lib/models";
+import { DailyHistory, ensureIndexes, Item, ModelPrice, MonthlyReport, PriceHistory, SocialPost } from "@/lib/models";
 import { monthName, monthOf, monthRange } from "@/lib/month";
-import { answersCost, filterPrices, formatUsd, highlights, parsePriceFilters, pricesPath, type PriceRow } from "@/lib/prices";
+import { answersCost, filterPrices, formatUsd, highlights, parsePriceFilters, percent, priceChanges, pricePoints, pricesPath, type PastPrice, type PriceRow } from "@/lib/prices";
 import { findByWords, getCosts, getMonthly, getMonths, getPrices } from "@/lib/queries";
 import { blueskyPost, lengthOf, mastodonText, telegramHtml, type PostItem } from "@/lib/social";
 import { findStack, parseAnswers, QUESTIONS, type Answers } from "@/lib/stack-finder";
@@ -59,6 +59,25 @@ describe("price list", () => {
     expect(filterPrices(rows, { sort: "price" })[0]!.name).toBe("Unknown");
     expect(filterPrices(rows, { sort: "score", open: true }).map(({ name }) => name)).toEqual(["Open"]);
     expect(filterPrices(rows, { sort: "score", q: "maker clo" }).map(({ name }) => name)).toEqual(["Close"]);
+  });
+  it("compares today's price with the one 30 days ago", () => {
+    const today = "2026-12-30T10:00:00.000Z";
+    const at = (day: string, price: number): PastPrice => ({ at: `${day}T10:00:00.000Z`, input: price, output: price });
+    const changes = priceChanges([row("Cheaper"), row("Dearer"), row("Back again"), row("Long ago"), row("Same"), row("Tiny"), row("Unknown")], new Map([
+      ["Cheaper", [at("2026-10-01", 4), at("2026-11-20", 2), at("2026-12-20", 1)]],
+      ["Dearer", [at("2026-12-10", 0.8), at("2026-12-30", 1)]],
+      ["Back again", [at("2026-11-01", 1), at("2026-12-10", 3), at("2026-12-12", 1)]],
+      ["Long ago", [at("2026-10-01", 4), at("2026-11-01", 1)]],
+      ["Same", [at("2026-11-01", 1)]],
+      ["Tiny", [at("2026-11-01", 1.005), at("2026-12-12", 1)]],
+    ]), today);
+    expect(changes.map(({ name, share }) => [name, percent(share)])).toEqual([["Cheaper", "−50%"], ["Dearer", "+25%"]]);
+    expect(changes[0]!.points).toHaveLength(4);
+    expect(changes[0]!.points.at(-1)).toEqual({ date: today, value: answersCost({ input: 1, output: 1 }) });
+    // Changed today: the last change is already today's point.
+    expect(changes[1]!.points).toHaveLength(2);
+    expect(pricePoints([at("2026-12-01", 1)], today)).toEqual([]);
+    expect([percent(-0.9999), percent(4), percent(0.5)]).toEqual(["−99%", "5× the price", "+50%"]);
   });
   it("writes prices and addresses", () => {
     expect(answersCost({ input: 10, output: 50 })).toBeCloseTo(28);
@@ -213,7 +232,7 @@ describe("with a database", () => {
     const prices = Array.from({ length: 60 }, (_, index) => price(index));
     const overall: Score[] = [{ name: "Model 1 (High)", rating: 1499.6, votes: 5, date: "2026-12-19" }];
     await expect(storePrices(prices.slice(0, 5), null, now)).rejects.toThrow(/only 5/);
-    expect(await storePrices(prices, { overall, coding: overall }, now)).toEqual({ prices: 60, scored: 1 });
+    expect(await storePrices(prices, { overall, coding: overall }, now)).toEqual({ prices: 60, scored: 1, changed: 0 });
     const later = new Date(now.getTime() + 1000);
     await storePrices(prices.slice(0, 55), null, later);
     expect(await ModelPrice.countDocuments()).toBe(55);
@@ -221,9 +240,27 @@ describe("with a database", () => {
     expect(list.rows.find(({ key }) => key === "m/1")).toMatchObject({ score: 1500, codingScore: 1500, open: true, slug: expect.stringContaining("router") });
     expect(list).toMatchObject({ updatedAt: later.toISOString(), scoredAt: "2026-12-19T00:00:00.000Z" });
     // The cheaper of two offers.
-    expect(await getCosts(["sample-northlight/Router-8B-Instruct", "x/y"])).toEqual({ "sample-northlight/Router-8B-Instruct": { input: 1, output: 1, score: undefined } });
+    expect(await getCosts(["sample-northlight/Router-8B-Instruct", "x/y"])).toEqual({ "sample-northlight/Router-8B-Instruct": { input: 1, output: 1, score: undefined, points: [] } });
     await storePrices(prices, { overall: [{ ...overall[0]!, name: "Other" }], coding: [] }, later);
     expect((await getPrices()).rows.some(({ score }) => score)).toBe(false);
+  });
+
+  it("remembers every price change once", async () => {
+    await Promise.all([ModelPrice.deleteMany(), PriceHistory.deleteMany()]);
+    const day = (n: number) => new Date(now.getTime() + n * 86_400_000);
+    const list = (first: number): Price[] => Array.from({ length: 50 }, (_, index) => ({ key: `h/${index}`, name: `Model ${index}`, maker: "M", input: index ? 1 : first, output: 1, context: 1000, releasedAt: now, huggingfaceId: `h/${index}` }));
+    await storePrices(list(2), null, day(0));
+    // As on the live site: a list from yesterday, but no history yet.
+    await PriceHistory.deleteMany();
+    expect((await getPrices())).toMatchObject({ changes: [], since: undefined });
+    expect(await storePrices(list(1), null, day(1))).toMatchObject({ changed: 1 });
+    expect(await storePrices(list(1), null, day(2))).toMatchObject({ changed: 0 });
+    expect((await PriceHistory.findOne({ key: "h/0" }).lean())!.prices).toEqual([{ at: day(0), input: 2, output: 1 }, { at: day(1), input: 1, output: 1 }]);
+    expect((await PriceHistory.findOne({ key: "h/1" }).lean())!.prices).toHaveLength(1);
+    const { changes, since } = await getPrices();
+    expect(since).toBe(day(0).toISOString());
+    expect(changes).toMatchObject([{ key: "h/0", points: [{ date: day(0).toISOString() }, { date: day(1).toISOString() }, { date: day(2).toISOString() }] }]);
+    expect((await getCosts(["h/0"]))["h/0"]!.points).toHaveLength(3);
   });
 
   it("finds items that share words with a question", async () => {

@@ -9,9 +9,9 @@ import { parseTopics } from "./address";
 import { windowStart, type Filters } from "./filters";
 import { FRAMEWORK_REPOS, FRAMEWORKS, findFramework, findLanguage, frameworkOf, frameworksStarting, storedLanguage, type Framework } from "./frameworks";
 import { findComputer, largestModel } from "./hardware";
-import { DailyHistory, Digest, Item, MetricSnapshot, ModelPrice, MonthlyReport, type ItemData } from "./models";
+import { DailyHistory, Digest, Item, MetricSnapshot, ModelPrice, MonthlyReport, PriceHistory, type ItemData } from "./models";
 import { monthOf } from "./month";
-import type { PriceList, PriceRow } from "./prices";
+import { priceChanges, pricePoints, type PastPrice, type PriceList, type PricePoint, type PriceRow } from "./prices";
 import { MAIN_METRIC } from "./scoring";
 import { wordsIn, type KnownWord } from "./similar";
 import { weekOf } from "./week";
@@ -513,31 +513,43 @@ export async function getDigest(week: string, now = new Date()): Promise<DigestP
 }
 
 /** Every model with a price, with the pages we have for the ones that can be downloaded. */
+const pastPrices = (prices: { at: Date; input: number; output: number }[]): PastPrice[] => prices.map(({ at, input, output }) => ({ at: at.toISOString(), input, output }));
+
 export async function getPrices(): Promise<PriceList> {
   await connectDb();
-  const found = await ModelPrice.find().lean();
+  const [found, histories] = await Promise.all([ModelPrice.find().lean(), PriceHistory.find().lean()]);
   const pages = await Item.find({ type: "model", status: { $ne: "hidden" }, sourceId: { $in: found.flatMap(({ huggingfaceId }) => huggingfaceId ?? []) } }).select("sourceId slug").lean();
   const slugs = new Map(pages.map(({ sourceId, slug }) => [sourceId, slug]));
   const newest = (dates: (Date | null | undefined)[]) => dates.reduce<Date | undefined>((last, date) => (date && (!last || date > last) ? date : last), undefined)?.toISOString();
-  return {
-    rows: found.map(({ key, name, maker, input, output, context, releasedAt, score, codingScore, votes, huggingfaceId }) => ({
+  const rows = found.map(({ key, name, maker, input, output, context, releasedAt, score, codingScore, votes, huggingfaceId }) => ({
       key, name, maker, input, output, context, releasedAt: releasedAt.toISOString(),
-      score: score ?? undefined, codingScore: codingScore ?? undefined, votes: votes ?? undefined,
-      open: Boolean(huggingfaceId), slug: huggingfaceId ? slugs.get(huggingfaceId) : undefined,
-    })),
-    updatedAt: newest(found.map(({ updatedAt }) => updatedAt)),
+    score: score ?? undefined, codingScore: codingScore ?? undefined, votes: votes ?? undefined,
+    open: Boolean(huggingfaceId), slug: huggingfaceId ? slugs.get(huggingfaceId) : undefined,
+  }));
+  const updatedAt = newest(found.map(({ updatedAt }) => updatedAt));
+  const past = new Map(histories.map(({ key, prices }) => [key, pastPrices(prices)]));
+  return {
+    rows, updatedAt,
+    changes: updatedAt ? priceChanges(rows, past, updatedAt) : [],
+    since: [...past.values()].flatMap(([first]) => first?.at ?? []).sort()[0],
     scoredAt: newest(found.map(({ scoredAt }) => scoredAt)),
   };
 }
 
-export type ModelCost = Pick<PriceRow, "input" | "output" | "score">;
+export type ModelCost = Pick<PriceRow, "input" | "output" | "score"> & {
+  /** For a chart. Empty when the price never changed. */
+  points: PricePoint[];
+};
 
 /** Price and score of models by their Hugging Face id. The cheapest offer counts when there are several. */
 export async function getCosts(sourceIds: string[]): Promise<Record<string, ModelCost>> {
   if (!sourceIds.length) return {};
   await connectDb();
   const found = await ModelPrice.find({ huggingfaceId: { $in: sourceIds } }).sort({ output: -1 }).lean();
-  return Object.fromEntries(found.map(({ huggingfaceId, input, output, score }) => [huggingfaceId!, { input, output, score: score ?? undefined }]));
+  const histories = new Map((await PriceHistory.find({ key: { $in: found.map(({ key }) => key) } }).lean()).map(({ key, prices }) => [key, pastPrices(prices)]));
+  return Object.fromEntries(found.map(({ key, huggingfaceId, input, output, score, updatedAt }) => [
+    huggingfaceId!, { input, output, score: score ?? undefined, points: pricePoints(histories.get(key) ?? [], updatedAt.toISOString()) },
+  ]));
 }
 
 export async function getMonths(): Promise<{ month: string; updatedAt: Date }[]> {

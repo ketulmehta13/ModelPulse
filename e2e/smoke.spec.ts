@@ -185,7 +185,7 @@ test("the growth chart shows the last 30 days or everything", async ({ page }) =
 
   // Too young for a choice.
   await page.goto("/models/sample-northlight-router-8b-instruct");
-  await expect(page.getByRole("figure")).toBeVisible();
+  await expect(page.getByRole("figure", { name: "Likes over time" })).toBeVisible();
   await expect(period).toHaveCount(0);
 });
 
@@ -750,6 +750,11 @@ test("the site can be followed with RSS", async ({ page, request, context }) => 
 test("prices can be sorted and searched, and appear on the model's page", async ({ page }) => {
   await page.goto("/prices");
   await expect(page.getByText("Highest score", { exact: true })).toBeVisible();
+  const changes = page.getByRole("region", { name: "Price changes in the last 30 days" });
+  await expect(changes.getByRole("listitem")).toHaveCount(3);
+  await changes.getByText("Price chart of Closed-Max").click();
+  await expect(changes.getByRole("img", { name: /^Price of 1,000 answers went from/ })).toBeVisible();
+  expect(await fitsTheScreen(page)).toBe(true);
   const list = page.locator("#list li");
   await page.getByRole("link", { name: "Cheapest" }).click();
   await expect(page).toHaveURL(/\/prices\?sort=price$/);
@@ -760,6 +765,7 @@ test("prices can be sorted and searched, and appear on the model's page", async 
   expect(await fitsTheScreen(page)).toBe(true);
   await list.getByRole("link", { name: "Router-8B-Instruct" }).click();
   await expect(page.getByRole("region", { name: "Use it without a strong computer" })).toContainText("score of 1,390");
+  await expect(page.getByRole("img", { name: /^Price of 1,000 answers went from/ })).toBeVisible();
   await page.getByRole("link", { name: "Compare", exact: true }).last().click();
   await expect(page.getByRole("row", { name: /1,000 answers through a service/ })).toContainText("About $");
   await page.goto("/prices?q=no-such-model");

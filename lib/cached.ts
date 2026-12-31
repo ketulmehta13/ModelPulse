@@ -13,7 +13,7 @@ export const cachedSearchWords = unstable_cache(getSearchWords, ["search-words"]
 export const cachedFrameworkCard = unstable_cache(getFrameworkCard, ["framework-card"], HOUR);
 export const cachedSpotted = unstable_cache(getSpotted, ["spotted"], HOUR);
 export const cachedBest = unstable_cache(getBest, ["best"], HOUR);
-export const cachedPrices = unstable_cache(getPrices, ["prices"], HOUR);
+export const cachedPrices = unstable_cache(getPrices, ["prices-and-changes"], HOUR);
 export const cachedMentions = unstable_cache(getMentions, ["mentions"], HOUR);
 export const cachedFrameworks = unstable_cache(getFrameworks, ["frameworks"], HOUR);
 
