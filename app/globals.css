@@ -152,6 +152,9 @@ body {
 @media (min-width: 40rem) { .later { contain-intrinsic-size: auto 760px; } }
 @media (min-width: 64rem) { .later { contain-intrinsic-size: auto 560px; } }
 
+/* One search on a page: the header's makes way for a search box in the page itself. */
+body:has(main [data-own-search]) .header-search { display: none; }
+
 /* A light runs along the heart monitor line, which fades out at both ends. */
 .pulse-line { mask-image: linear-gradient(to right, transparent, #000 15% 85%, transparent); }
 .pulse-trace {

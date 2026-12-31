@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { HeaderPanel } from "./components/header-panel";
 import { Icon } from "./components/icons";
+import { usePath } from "./components/use-path";
 import { MORE } from "./explore";
 import { container } from "./ui";
 
@@ -24,7 +24,7 @@ const tab = (active: boolean) =>
   }`;
 
 export function Nav() {
-  const pathname = usePathname();
+  const pathname = usePath();
   const isIn = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
   const inMore = !NAV.some(({ href, wide }) => !wide && isIn(href)) && MORE.some(({ href }) => isIn(href));
   const inWide = NAV.some(({ href, wide }) => wide && isIn(href));

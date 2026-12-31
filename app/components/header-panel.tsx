@@ -1,7 +1,7 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
+import { usePath } from "./use-path";
 
 /**
  * A button in the header that opens a panel below the whole header. Works without JavaScript.
@@ -10,7 +10,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 export function HeaderPanel({ button, buttonClass, label, className = "", children }: {
   button: ReactNode; buttonClass: string; label?: string; className?: string; children: ReactNode;
 }) {
-  const pathname = usePathname();
+  const pathname = usePath();
   const ref = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
