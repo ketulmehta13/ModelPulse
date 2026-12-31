@@ -6,7 +6,7 @@ export type ExploreLink = { href: string; label: string; text: string; icon: Ico
 export const TOOLS: ExploreLink[] = [
   { href: "/ask", label: "Ask about AI", text: "A short answer in plain English, with its sources", icon: "message" },
   { href: "/stack", label: "Stack finder", text: "Four questions, and you know which tools to use", icon: "layers" },
-  { href: "/prices", label: "Prices and scores", text: "What AI models cost and how good their answers are", icon: "dollar" },
+  { href: "/prices", label: "Prices and scores", text: "What AI models cost, which got cheaper, and how good they are", icon: "dollar" },
   { href: "/best", label: "Best for…", text: "Models and tools for coding, laptops, images and more", icon: "star" },
   { href: "/frameworks", label: "Frameworks", text: "What LangChain, PyTorch and others do, and when to choose them", icon: "code" },
   { href: "/compare", label: "Compare", text: "Models, repo growth or frameworks, side by side", icon: "columns" },

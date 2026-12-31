@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getJson, huggingfaceHeaders } from "../lib/http";
-import { ModelPrice } from "../lib/models";
+import { ModelPrice, PriceHistory } from "../lib/models";
 
 // Docs: https://openrouter.ai/docs/api-reference/list-available-models (no key needed)
 const PRICES = "https://openrouter.ai/api/v1/models";
@@ -98,9 +98,30 @@ async function fetchScores(category: "overall" | "coding"): Promise<Score[]> {
   return scores;
 }
 
+/** Adds a model's first price and every later change. The list of the day before is the start for models without a history. */
+async function recordPrices(prices: Price[], now: Date): Promise<number> {
+  const [saved, listed] = await Promise.all([PriceHistory.find().lean(), ModelPrice.find().select("key input output updatedAt").lean()]);
+  const histories = new Map(saved.map((history) => [history.key, history.prices.at(-1)]));
+  const before = new Map(listed.map(({ key, input, output, updatedAt }) => [key, { at: updatedAt, input, output }]));
+  let changed = 0;
+  const writes = prices.flatMap(({ key, input, output }) => {
+    const known = histories.get(key);
+    const last = known ?? before.get(key);
+    const same = last?.input === input && last.output === output;
+    if (known && same) return [];
+    if (last && !same) changed++;
+    const added = [...(!known && last ? [last] : []), ...(same ? [] : [{ at: now, input, output }])];
+    return [{ updateOne: { filter: { key }, update: { $push: { prices: { $each: added } } }, upsert: true } }];
+  });
+  if (writes.length) await PriceHistory.bulkWrite(writes, { ordered: false });
+  return changed;
+}
+
 /** Writes the list and removes what is no longer offered. Without scores, the old ones stay. */
-export async function storePrices(prices: Price[], scores: { overall: Score[]; coding: Score[] } | null, now: Date): Promise<{ prices: number; scored: number }> {
+export async function storePrices(prices: Price[], scores: { overall: Score[]; coding: Score[] } | null, now: Date): Promise<{ prices: number; scored: number; changed: number }> {
   if (prices.length < MIN_MODELS) throw new Error(`only ${prices.length} usable models in the price list`);
+  // First, because it needs yesterday's list. Doing it again after a failure adds nothing twice.
+  const changed = await recordPrices(prices, now);
   const [overall, coding] = [scoreFinder(scores?.overall ?? []), scoreFinder(scores?.coding ?? [])];
   let scored = 0;
   await ModelPrice.bulkWrite(prices.map(({ key, ...price }) => {
@@ -124,7 +145,7 @@ export async function storePrices(prices: Price[], scores: { overall: Score[]; c
     } };
   }), { ordered: false });
   await ModelPrice.deleteMany({ updatedAt: { $lt: now } });
-  return { prices: prices.length, scored };
+  return { prices: prices.length, scored, changed };
 }
 
 /** Once a day. Returns null when the list is still fresh. */

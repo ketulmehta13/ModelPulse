@@ -132,5 +132,15 @@ export function buildSample(now = new Date()) {
     price("Newlab", "Untested-1", 0.02, 0.06),
   ];
 
-  return { items, snapshots, history, prices };
+  /** Earlier prices as [days ago, input, output]. Today's price follows, unless it never changed. */
+  const past: Record<string, [number, number, number][]> = {
+    "sample-bigco/closed-max": [[50, 15, 75], [24, 12, 60], [6, 10, 50]],
+    "sample-bigco/closed-mini": [[50, 0.3, 1.2], [12, 0.4, 1.6]],
+    "sample-northlight/router-8b-instruct": [[20, 0.08, 0.16], [9, 0.05, 0.1]],
+  };
+  const priceHistory = prices.map(({ key, input, output }) => ({
+    key, prices: (past[key] ?? [[20, input, output]]).map(([day, input, output]) => ({ at: daysAgo(day), input, output })),
+  }));
+
+  return { items, snapshots, history, prices, priceHistory };
 }
