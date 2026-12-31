@@ -2,10 +2,10 @@ import { panel } from "../ui";
 
 const bar = "rounded bg-muted";
 
-/** Same shape as a list page, so nothing jumps when the content arrives. */
-export function ListSkeleton() {
+/** Same shape as a list page, so nothing jumps when the content arrives. `ownSearch` is for pages with a search box, see header-search.tsx. */
+export function ListSkeleton({ ownSearch }: { ownSearch?: boolean }) {
   return (
-    <div role="status" className="py-8 sm:py-10">
+    <div role="status" data-own-search={ownSearch || undefined} className="py-8 sm:py-10">
       <span className="sr-only">Loading…</span>
       <div className={`${bar} h-10 w-48`} />
       <div className={`${bar} mt-2 mb-6 h-6 max-w-lg`} />

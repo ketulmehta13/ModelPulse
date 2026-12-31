@@ -11,7 +11,6 @@ import { FitsField, FitsMine } from "../components/can-i-run-it";
 import { FrameworkPanel } from "../components/framework-panel";
 import { ItemList } from "../components/item-list";
 import { JsonLd } from "../components/json-ld";
-import { MainSearch } from "../components/main-search";
 import { DidYouMean, findOtherSearches, NothingFound } from "../components/nothing-found";
 import { SearchBox } from "../components/search-box";
 import { field, pageTitle, panel, primaryButton, secondaryButton } from "../ui";
@@ -60,10 +59,10 @@ export default async function TrendingPage({ searchParams }: Props) {
         {filters.stack && <input type="hidden" name="stack" value={filters.stack} />}
         {filters.framework && <input type="hidden" name="framework" value={filters.framework} />}
         {filters.since && <input type="hidden" name="since" value={filters.since} />}
-        <MainSearch className="col-span-full">
+        <div data-own-search className="col-span-full">
           <label htmlFor="q" className={label}>Search</label>
           <SearchBox id="q" defaultValue={filters.q} placeholder="Name, topic or author" />
-        </MainSearch>
+        </div>
         <div>
           <label htmlFor="type" className={label}>Type</label>
           <select id="type" name="type" defaultValue={filters.type ?? ""} className={field}>

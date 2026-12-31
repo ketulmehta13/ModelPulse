@@ -659,36 +659,30 @@ test("a search that finds nothing leads on", async ({ page }) => {
   await expect(page).toHaveURL(/\/trending\?q=langchain$/);
 });
 
-test("the home page shows one search at a time", async ({ page }) => {
+test("every page has exactly one general search", async ({ page }) => {
   const icon = page.locator('header summary[aria-label="Search"]');
+  const own = page.locator("main [data-own-search]").getByRole("combobox");
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 850 });
+    for (const path of ["/", "/trending", "/trending?q=zzzz", "/repos", "/no-such-page"]) {
+      await page.goto(path);
+      await expect(own).toBeInViewport();
+      await expect(icon).toBeHidden();
+      // Not a second one after scrolling either.
+      await page.evaluate(() => window.scrollTo(0, 1200));
+      await expect(icon).toBeHidden();
+    }
+    // Moving between pages without a reload.
+    const menu = page.getByRole("navigation", { name: "Main" });
     await page.goto("/");
-    await expect(page.getByRole("combobox", { name: "Search models, papers and repos" })).toBeInViewport();
-    await expect(icon).toBeHidden();
-    await page.evaluate(() => window.scrollTo(0, 1200));
+    await menu.getByRole("link", { name: "Models" }).click();
+    await expect(page).toHaveURL(/\/models$/);
     await expect(icon).toBeVisible();
+    await expect(own).toHaveCount(0);
     await icon.click();
     await expect(page.getByRole("combobox", { name: "Search the whole site" })).toBeFocused();
-    await page.keyboard.press("Escape");
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await expect(icon).toBeHidden();
-    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Models" }).click();
-    await expect(icon).toBeVisible();
-    // The list of everything has a search box too, also after its filters change.
-    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Trending" }).click();
-    await expect(page.getByLabel("Search", { exact: true }).last()).toBeInViewport();
-    await expect(icon).toBeHidden();
-    await page.goto("/trending?type=model");
-    await page.getByRole("link", { name: "Clear" }).click();
-    await expect(page).toHaveURL(/\/trending$/);
-    await expect(icon).toBeHidden();
-    await page.evaluate(() => window.scrollTo(0, 1200));
-    await expect(icon).toBeVisible();
-    await page.goto("/repos");
-    await expect(page.getByRole("combobox", { name: "Search repos" })).toBeInViewport();
-    await expect(icon).toBeHidden();
-    await page.goto("/no-such-page");
+    await menu.getByRole("link", { name: "Trending" }).click();
+    await expect(own).toBeVisible();
     await expect(icon).toBeHidden();
   }
 });
