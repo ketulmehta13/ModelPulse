@@ -50,10 +50,10 @@ export interface CardPage {
 
 export type StoredItem = ItemData & { _id: Types.ObjectId };
 
-/** A repo older than this when we find it is no news. That goes for the well-known frameworks too, which were added by hand. */
+/** A repo or paper older than this when we find it is no news. New copies of models come out under their own name. That goes for the well-known frameworks too, which were added by hand. */
 const NEWS_DAYS = 90;
 const wasNews = ({ type, sourceId, publishedAt, firstSeenAt }: Pick<StoredItem, "type" | "sourceId" | "publishedAt" | "firstSeenAt">) =>
-  !FRAMEWORK_REPOS.includes(sourceId) && (type !== "repo" || firstSeenAt.getTime() - publishedAt.getTime() <= (NEWS_DAYS + 1) * DAY_MS);
+  !FRAMEWORK_REPOS.includes(sourceId) && (type === "model" || firstSeenAt.getTime() - publishedAt.getTime() <= (NEWS_DAYS + 1) * DAY_MS);
 
 function toCard(item: StoredItem): CardData {
   return {
@@ -116,7 +116,7 @@ const inTopics = (topics: string): QueryFilter<ItemData> => ({ aiTags: { $in: pa
 /** The same rule as `wasNews`. */
 const foundSince = (since: string): QueryFilter<ItemData> => ({
   firstSeenAt: { $gt: new Date(Number(since)) }, sourceId: { $nin: FRAMEWORK_REPOS },
-  $or: [{ type: { $ne: "repo" } }, { $expr: { $lte: [{ $subtract: ["$firstSeenAt", "$publishedAt"] }, (NEWS_DAYS + 1) * DAY_MS] } }],
+  $or: [{ type: "model" }, { $expr: { $lte: [{ $subtract: ["$firstSeenAt", "$publishedAt"] }, (NEWS_DAYS + 1) * DAY_MS] } }],
 });
 
 function withFramework(id: string): QueryFilter<ItemData> {
@@ -355,8 +355,9 @@ export interface ComparedItem {
   likes: number;
   downloads: number;
   delta7d: number;
-  /** ISO date. */
+  /** ISO dates. */
   publishedAt: string;
+  firstSeenAt: string;
 }
 
 /** Models or repos for a comparison, in the order asked. Unknown and hidden ones are left out. */
@@ -364,7 +365,7 @@ export async function getCompared(slugs: string[], type: ComparedType = "model")
   if (!slugs.length) return [];
   await connectDb();
   const found = (await Item.find({ type, slug: { $in: slugs }, status: { $ne: "hidden" } })
-    .select("title slug sourceId orgOrAuthors description license params stack metrics trend.delta7d ai.summary ai.level publishedAt").lean()) as StoredItem[];
+    .select("title slug sourceId orgOrAuthors description license params stack metrics trend.delta7d ai.summary ai.level publishedAt firstSeenAt").lean()) as StoredItem[];
   const items = new Map(found.map((item): [string, ComparedItem] => [item.slug, {
     id: String(item._id),
     sourceId: item.sourceId,
@@ -381,6 +382,7 @@ export async function getCompared(slugs: string[], type: ComparedType = "model")
     downloads: item.metrics?.downloads ?? 0,
     delta7d: item.trend?.delta7d ?? 0,
     publishedAt: item.publishedAt.toISOString(),
+    firstSeenAt: item.firstSeenAt.toISOString(),
   }]));
   return slugs.flatMap((slug) => items.get(slug) ?? []);
 }

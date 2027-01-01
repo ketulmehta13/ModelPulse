@@ -58,7 +58,8 @@ merges duplicates, saves them, and links models and repos to their paper. Runnin
 copies. Items a source stops returning for 14 days are marked stale. Every run is
 recorded in the `ingestruns` collection.
 
-A paper found on both arXiv and Daily Papers is stored once, under its arXiv id.
+A paper found on both arXiv and Daily Papers is stored once, under its arXiv id. Besides the last days, the 50 papers that trend on Hugging
+Face are read, whatever their age.
 
 New Hugging Face uploads with no likes are skipped unless they state a task and a license.
 
@@ -69,6 +70,8 @@ GitHub repos come from several searches. Forks and archived repos are always ski
   no topics. `ingest/relevance.ts` keeps AI projects and developer tools, judging by name, description and topics, or else by the README.
 - **Popular and older:** up to a year old with at least 5,000 stars, up to three years with 10,000, and any age with 10,000 and the topic
   `ai` or `llm`, judged the same way. Those over a year old must be about AI. Some projects take off long after they were made. They are not announced as new.
+- **Trending today:** whatever is on GitHub's daily Trending pages and about AI, however few stars it has. Only the addresses that GitHub's
+  `robots.txt` allows are read.
 - **By name:** the well-known frameworks in `lib/frameworks.ts`, whatever their age.
 
 Repos that Daily Papers lists as a paper's code are fetched and linked too.

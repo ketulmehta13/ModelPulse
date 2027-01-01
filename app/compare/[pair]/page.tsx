@@ -9,6 +9,7 @@ import { formatNumber, itemPath } from "@/lib/display";
 import { FRAMEWORK_GUIDES } from "@/lib/framework-guides";
 import { findPair, FRAMEWORK_PAIRS, pairFrameworks, pairId, pairName, pairPath, pairsWith } from "@/lib/framework-pairs";
 import { frameworkPath } from "@/lib/frameworks";
+import { comparableGrowth, weekCell } from "@/lib/growth";
 import { getCompared, getHistory } from "@/lib/queries";
 import { pageMetadata, questionsJsonLd } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
@@ -61,7 +62,7 @@ export default async function PairPage({ params }: Props) {
 
   const numbers: { name: string; cells: string[]; best?: number }[] = data ? [
     { name: "Stars on GitHub", cells: data.repos.map(({ stars }) => formatNumber(stars)), best: standout(data.repos.map(({ stars }) => stars), "high") },
-    { name: "New stars, last 7 days", cells: data.repos.map(({ delta7d }) => `${delta7d > 0 ? "+" : ""}${formatNumber(delta7d)}`), best: standout(data.repos.map(({ delta7d }) => delta7d), "high") },
+    { name: "New stars, last 7 days", cells: data.repos.map((repo) => weekCell(repo)), best: standout(comparableGrowth(data.repos), "high") },
     { name: "New projects here that name it", cells: pair.ids.map((framework) => formatNumber(mentions[framework] ?? 0)), best: standout(pair.ids.map((framework) => mentions[framework] ?? 0), "high") },
     { name: "Written mostly in", cells: pair.ids.map((_, i) => data.repos[i]!.language ?? "Not stated").map((language) => language.replace(/^./, (letter) => letter.toUpperCase())) },
     { name: "License", cells: data.repos.map(({ license }) => license ?? "Not stated") },

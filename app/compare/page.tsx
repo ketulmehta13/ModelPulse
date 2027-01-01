@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { listPage } from "@/lib/cached";
 import { comparePath, MAX_COMPARED, parseCompared, standout, versus } from "@/lib/compare";
+import { comparableGrowth, weekCell } from "@/lib/growth";
 import { formatNumber, TYPE_INFO } from "@/lib/display";
 import type { SearchParams } from "@/lib/filters";
 import { formatGb, memoryNeeded, VERSIONS } from "@/lib/hardware";
@@ -29,7 +30,6 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   });
 }
 
-const signed = (value: number) => `${value > 0 ? "+" : ""}${formatNumber(value)}`;
 
 function ModelTable({ models, costs }: { models: ComparedItem[]; costs: Record<string, ModelCost> }) {
   const known = models.map(({ sourceId }) => costs[sourceId]);
@@ -49,7 +49,7 @@ function ModelTable({ models, costs }: { models: ComparedItem[]; costs: Record<s
         <CompareRow name="Score from people" items={models} best={{ index: standout(known.map((cost) => cost?.score), "high"), label: "Highest" }}
           cells={known.map((cost) => (cost?.score ? formatNumber(cost.score) : "Not tested"))} />
       )}
-      <CompareRow name={`${TYPE_INFO.model.metric}, last 7 days`} items={models} best={highest((model) => model.delta7d, "Fastest")} cells={models.map((model) => signed(model.delta7d))} />
+      <CompareRow name={`${TYPE_INFO.model.metric}, last 7 days`} items={models} best={{ index: standout(comparableGrowth(models), "high"), label: "Fastest" }} cells={models.map((model) => weekCell(model))} />
       <CompareRow name="Likes" items={models} best={highest((model) => model.likes, "Most")} cells={models.map((model) => formatNumber(model.likes))} />
       <CompareRow name="Downloads (30 days)" items={models} best={highest((model) => model.downloads, "Most")} cells={models.map((model) => formatNumber(model.downloads))} />
       <CompareRow name="License" items={models} cells={models.map((model) => model.license ?? "Not stated")} />
