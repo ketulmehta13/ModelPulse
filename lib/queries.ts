@@ -555,7 +555,7 @@ export async function getPrices(): Promise<PriceList> {
   };
 }
 
-export type ModelCost = Pick<PriceRow, "input" | "output" | "score"> & {
+export type ModelCost = Pick<PriceRow, "key" | "input" | "output" | "score"> & {
   /** For a chart. Empty when the price never changed. */
   points: PricePoint[];
 };
@@ -567,7 +567,7 @@ export async function getCosts(sourceIds: string[]): Promise<Record<string, Mode
   const found = await ModelPrice.find({ huggingfaceId: { $in: sourceIds } }).sort({ output: -1 }).lean();
   const histories = new Map((await PriceHistory.find({ key: { $in: found.map(({ key }) => key) } }).lean()).map(({ key, prices }) => [key, pastPrices(prices)]));
   return Object.fromEntries(found.map(({ key, huggingfaceId, input, output, score, updatedAt }) => [
-    huggingfaceId!, { input, output, score: score ?? undefined, points: pricePoints(histories.get(key) ?? [], updatedAt.toISOString()) },
+    huggingfaceId!, { key, input, output, score: score ?? undefined, points: pricePoints(histories.get(key) ?? [], updatedAt.toISOString()) },
   ]));
 }
 

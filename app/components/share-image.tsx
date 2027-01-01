@@ -2,7 +2,9 @@ import { ImageResponse } from "next/og";
 import { axis, type Lines } from "@/lib/chart";
 import { LIGHT_THEME } from "@/app/theme";
 import type { ItemType } from "@/lib/constants";
+import type { CostQuestion, CostResult, Option } from "@/lib/cost";
 import { formatCompact, formatDate, formatNumber, formatOwners, TYPE_INFO } from "@/lib/display";
+import { formatUsd } from "@/lib/prices";
 import { getItem } from "@/lib/queries";
 import { MAIN_METRIC } from "@/lib/scoring";
 import { excerpt } from "@/ingest/text";
@@ -90,6 +92,42 @@ export function growthShareImage(names: string[], { dates, gained }: Lines) {
             <div style={{ display: "flex" }}>{`${gained[i]!.at(-1)! > 0 ? "+" : ""}${formatNumber(gained[i]!.at(-1)!)}`}</div>
           </div>
         ))}
+      </div>
+    </div>,
+    { ...shareSize, headers: CACHED },
+  );
+}
+
+/** What someone could save by using another model: two bars, the longer one is today's. */
+export function costShareImage({ row, cost }: CostResult, option: Option, { answers, job }: CostQuestion) {
+  const bars = [
+    { name: row.name, cost, color: COLOR.muted },
+    { name: option.row.name, cost: option.cost, color: LINE[2] },
+  ];
+  const title = `Save ${formatUsd(option.saving)} a month on AI`;
+  return new ImageResponse(
+    <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: "100%", height: "100%", padding: "56px 72px", background: COLOR.background, color: COLOR.foreground }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 30 }}>
+        <div style={{ display: "flex", alignItems: "center" }}>
+          <div style={{ width: 20, height: 20, borderRadius: 10, marginRight: 16, background: COLOR.glow }} />
+          ModelPulse
+        </div>
+        <div style={{ display: "flex", color: COLOR.muted }}>{job.label}</div>
+      </div>
+      <div style={{ display: "flex", fontSize: title.length > 32 ? 60 : 72, letterSpacing: -2 }}>{title}</div>
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        {bars.map(({ name, cost: price, color }, i) => (
+          <div key={i} style={{ display: "flex", flexDirection: "column", marginTop: i ? 30 : 0 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 32 }}>
+              <div style={{ display: "flex" }}>{excerpt(name, 42)}</div>
+              <div style={{ display: "flex" }}>{`${formatUsd(price)} a month`}</div>
+            </div>
+            <div style={{ display: "flex", marginTop: 12, width: Math.max(1056 * (price / cost), 10), height: 28, borderRadius: 6, background: color }} />
+          </div>
+        ))}
+      </div>
+      <div style={{ display: "flex", paddingTop: 22, borderTop: `2px solid ${COLOR.border}`, fontSize: 26, color: COLOR.muted }}>
+        {`Estimate for ${formatNumber(answers)} ${answers === 1 ? "answer" : "answers"} a month. Are you paying too much?`}
       </div>
     </div>,
     { ...shareSize, headers: CACHED },
