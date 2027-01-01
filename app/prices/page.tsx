@@ -83,6 +83,7 @@ export default async function PricesPage({ searchParams }: Props) {
       <Breadcrumb steps={[["Prices and scores", "/prices"]]} />
       <h1 className={`${pageTitle} mt-5`}>AI model prices and scores</h1>
       <p className="mt-2 max-w-3xl text-muted-foreground">What it costs to use a model through a service, next to how people rate its answers.</p>
+      <Link href="/cost" className={`${secondaryButton} mt-4`}>Am I paying too much? Check my cost</Link>
 
       {top && (
         <ul className="mt-6 grid gap-3 md:grid-cols-3">

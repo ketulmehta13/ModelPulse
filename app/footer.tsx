@@ -20,6 +20,7 @@ const COLUMNS: { heading: string; links: FooterLink[] }[] = [
       { href: "/weekly", label: "Weekly digest" },
       { href: "/monthly", label: "Monthly report" },
       { href: "/prices", label: "Prices and scores" },
+      { href: "/cost", label: "AI cost checker" },
       { href: "/spotted", label: "Spotted early" },
     ],
   },

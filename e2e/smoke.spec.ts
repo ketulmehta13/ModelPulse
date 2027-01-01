@@ -783,6 +783,31 @@ test("prices can be sorted and searched, and appear on the model's page", async 
   await expect(page.getByText("No model matches")).toBeVisible();
 });
 
+test("the cost checker finds a cheaper model and shares the result", async ({ page, request }) => {
+  await page.goto("/cost");
+  await page.getByLabel("Which model do you use?").selectOption({ label: "Closed-Max" });
+  await page.getByLabel("How many answers a month?").fill("20000");
+  await page.getByLabel("Coding", { exact: true }).check();
+  await page.getByRole("button", { name: "Check my cost" }).click();
+  await expect(page).toHaveURL(/m=sample-bigco%2Fclosed-max&n=20000&for=coding/);
+  // 20,000 x (3,000 in at $10 + 800 out at $50) = $1,400, against $49.60 for Closed-Mini.
+  const result = page.getByRole("region", { name: "You could save $1,350 a month" });
+  await expect(result).toContainText("Closed-Max costs about $1,400 a month");
+  await expect(result.getByRole("list", { name: "Cheaper models" }).getByRole("heading")).toHaveText(["Closed-Mini"]);
+  await expect(page.getByLabel("How many answers a month?")).toHaveValue("20000");
+  await expect(page.getByLabel("Coding", { exact: true })).toBeChecked();
+  expect(await fitsTheScreen(page)).toBe(true);
+  const image = await page.locator('meta[property="og:image"]').getAttribute("content");
+  const picture = await request.get(new URL(image!).pathname + new URL(image!).search);
+  expect(picture.status()).toBe(200);
+  expect(picture.headers()["content-type"]).toBe("image/png");
+  await page.getByLabel("Which model do you use?").selectOption({ label: "Router-8B-Instruct" });
+  await page.getByRole("button", { name: "Check my cost" }).click();
+  await expect(page.getByRole("heading", { name: "You already pay a good price" })).toBeVisible();
+  await page.goto("/cost?m=no-such-model");
+  await expect(page.getByText("We have no price and score for that model.")).toBeVisible();
+});
+
 test("the stack finder gives tools for the answers", async ({ page }) => {
   await page.goto("/stack");
   for (const answer of ["Answers from my own documents", "Python", "I'm new to it", "On my own computer"]) await page.getByLabel(answer, { exact: true }).check();

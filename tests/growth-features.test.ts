@@ -240,7 +240,7 @@ describe("with a database", () => {
     expect(list.rows.find(({ key }) => key === "m/1")).toMatchObject({ score: 1500, codingScore: 1500, open: true, slug: expect.stringContaining("router") });
     expect(list).toMatchObject({ updatedAt: later.toISOString(), scoredAt: "2026-12-19T00:00:00.000Z" });
     // The cheaper of two offers.
-    expect(await getCosts(["sample-northlight/Router-8B-Instruct", "x/y"])).toEqual({ "sample-northlight/Router-8B-Instruct": { input: 1, output: 1, score: undefined, points: [] } });
+    expect(await getCosts(["sample-northlight/Router-8B-Instruct", "x/y"])).toEqual({ "sample-northlight/Router-8B-Instruct": { key: "m/0", input: 1, output: 1, score: undefined, points: [] } });
     await storePrices(prices, { overall: [{ ...overall[0]!, name: "Other" }], coding: [] }, later);
     expect((await getPrices()).rows.some(({ score }) => score)).toBe(false);
   });

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatNumber } from "@/lib/display";
+import { costPath } from "@/lib/cost";
 import { answersCost, formatUsd } from "@/lib/prices";
 import type { ModelCost } from "@/lib/queries";
 import { panel, sectionTitle, textLink } from "../ui";
@@ -16,7 +17,10 @@ export function CostPanel({ cost }: { cost: ModelCost }) {
       </p>
       <p className="mt-1 text-sm text-muted-foreground">{formatUsd(cost.input)} for a million tokens in, {formatUsd(cost.output)} for a million out.</p>
       {cost.points.length > 1 && <div className="mt-5 mb-2 max-w-2xl"><GrowthChart points={cost.points} type="model" metric="Price of 1,000 answers" money /></div>}
-      <Link href="/prices" className={`${textLink} -mb-3 inline-block py-3 text-sm`}>Compare with other models</Link>
+      <p className="-mb-3 flex flex-wrap gap-x-6 text-sm">
+        <Link href="/prices" className={`${textLink} py-3`}>Compare with other models</Link>
+        {cost.score !== undefined && <Link href={costPath(cost.key)} rel="nofollow" prefetch={false} className={`${textLink} py-3`}>What would I pay a month?</Link>}
+      </p>
     </section>
   );
 }
