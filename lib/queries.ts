@@ -310,6 +310,19 @@ export async function getItem(type: ItemType, slug: string): Promise<StoredItem 
   return (await Item.findOne({ slug, type, status: { $ne: "hidden" } }).lean()) as StoredItem | null;
 }
 
+/** Renamed before the new address was stored with the old page. */
+const MOVED: Record<string, string> = {
+  "danielwh2-native-kit-repo": "danielwh2-dormer-repo",
+  "paipiange2-ai-minigame-publisher-repo": "paipiange2-easygame-repo",
+};
+
+/** Where the page of a renamed project went, if that page can be seen. */
+export async function getNewSlug(type: ItemType, slug: string): Promise<string | undefined> {
+  await connectDb();
+  const movedTo = MOVED[slug] ?? (await Item.findOne({ slug, type, status: "hidden", movedTo: { $exists: true } }).select("movedTo").lean())?.movedTo;
+  return movedTo && (await Item.exists({ slug: movedTo, type, status: { $ne: "hidden" } })) ? movedTo : undefined;
+}
+
 /** Cards for a saved list, in its order. Items that have been hidden since are left out. */
 export async function getCards(ids: string[]): Promise<CardData[]> {
   await connectDb();

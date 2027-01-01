@@ -70,6 +70,8 @@ const itemSchema = new Schema(
     firstSeenAt: { type: Date, required: true },
     // Repos only: the first day we listed it and its stars then. Written once by ingest/spotted.ts.
     spotted: { type: new Schema({ at: { type: Date, required: true }, stars: { type: Number, required: true } }, { _id: false }) },
+    // Hidden items only: the slug of the page that took over, after a project got a new name.
+    movedTo: { type: String },
     // When its source said that it no longer exists.
     goneAt: { type: Date },
     // Repos only: when its README was last checked by ingest/lookalikes.ts.

@@ -24,6 +24,13 @@ test("home leads to an item page", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("the old address of a renamed project leads to its page", async ({ page }) => {
+  await page.goto("/repos/sample-stacks-old-name-repo");
+  await expect(page).toHaveURL(/\/repos\/sample-stacks-tinyserve-repo$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("tinyserve");
+  expect((await page.goto("/repos/no-such-repo"))!.status()).toBe(404);
+});
+
 test("filters open below their field and narrow the list", async ({ page }) => {
   await page.goto("/trending");
   const type = page.getByLabel("Type");

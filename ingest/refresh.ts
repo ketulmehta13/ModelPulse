@@ -46,9 +46,10 @@ const WORTH_IT: { type: ItemType; limit: number; filter: (now: Date) => QueryFil
   { type: "paper", limit: 100, filter: (now) => ({ firstSeenAt: { $gte: new Date(now.getTime() - 60 * DAY_MS) }, $or: [{ "ai.summary": { $exists: true } }, { "metrics.upvotes": { $gte: 10 } }] }) },
 ];
 
-/** A project that moved keeps its page here, under its new name. */
+/** A project that moved keeps its page here, under its new name. If the new name has a page already, the old address leads there. */
 async function rename(type: ItemType, from: string, { source, sourceId, url, title }: NormalizedItem) {
-  if (await Item.exists({ source, sourceId })) await Item.updateOne({ source, sourceId: from }, { $set: { status: "hidden" } });
+  const known = await Item.findOne({ source, sourceId }).select("slug").lean();
+  if (known) await Item.updateOne({ source, sourceId: from }, { $set: { status: "hidden", movedTo: known.slug } });
   else await Item.updateOne({ type, source, sourceId: from }, { $set: { sourceId, url, title } });
 }
 
