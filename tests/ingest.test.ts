@@ -275,8 +275,9 @@ describe("popular repos without topics", () => {
       found("image", "Official repository", ["text-to-image", "foundation-models"]),
       found("mail", "Maintained with care, said the captain"),
       found("VoxCPM", "Tokenizer-Free TTS for Multilingual Speech Generation"),
+      found("llmfit", "One command to find what runs on your hardware", ["gguf", "llm", "mlx"]),
       found("bypass", "Unlock hidden settings of a graphics card", ["uefi", "nvidia"]),
-    ])).toEqual(["mcpfs", "kiri", "image", "VoxCPM"]);
+    ])).toEqual(["mcpfs", "kiri", "image", "VoxCPM", "llmfit"]);
   });
   it("reads the README when the description says too little", async () => {
     const ai = "Point it at an app and AI studies it. A coding agent builds a copy, then the AI checks it. Works with any LLM.";

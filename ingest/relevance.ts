@@ -1,7 +1,7 @@
 import { fetchOnce, HttpError, withRetry } from "../lib/http";
 import { readmeText } from "./source-text";
 
-const AI = /\b(ai|a\.i\.|llms?|gpt|chatgpt|claude|codex|gemini|deepseek|qwen|mcp|rag|genai|agentic|(ai|coding|autonomous|computer-use|desktop) agents?|agent skills?|agents|(language|diffusion|foundation|ml) models?|machine[- ]?learning|deep[- ]?learning|neural|inference|chatbots?|text[- ]to[- ](speech|image|video|music)|speech[- ](to[- ]text|synthesis|recognition)|tts|asr|voice[- ]cloning|multi-?modal|computer vision|pytorch|tensorflow|mllms?|vlms?|embeddings?|prompts?)\b/i;
+const AI = /\b(ai|a\.i\.|llms?|gpt|chatgpt|claude|codex|gemini|deepseek|qwen|mcp|rag|genai|agentic|(ai|coding|autonomous|computer-use|desktop) agents?|agent skills?|agents|(language|diffusion|foundation|ml) models?|machine[- ]?learning|deep[- ]?learning|neural|inference|chatbots?|text[- ]to[- ](speech|image|video|music)|speech[- ](to[- ]text|synthesis|recognition)|tts|asr|voice[- ]cloning|multi-?modal|computer vision|pytorch|tensorflow|mllms?|vlms?|gguf|mlx|ollama|llama\.?cpp|vllm|unsloth|localai|embeddings?|prompts?)\b/i;
 const DEV_TOOLS = /\b(sdk|compilers?|programming language|developer[- ]tools?|devtools|framework|code editor|debugg(er|ing)|linter|docker|kubernetes|containers?|decompil\w*|reverse[- ]engineer\w*|code (search|review|graph|generation|migration)|headless browser|vector database)\b/i;
 /** In a README these count. Shorter names appear in too many unrelated ones. */
 const AI_IN_README = /\b(ai|llms?|agents?|coding agents?|mcp|claude|chatgpt|gpt|(language|multi-?modal|vision) models?|[mv]llms?|vlms?|multi-?modal|tts|machine learning|neural network)\b/gi;
