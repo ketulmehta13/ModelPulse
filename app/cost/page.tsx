@@ -84,6 +84,7 @@ function Result({ result, question: { answers, job } }: { result: CostResult; qu
           {best ? `${best.row.name} costs about ${formatUsd(best.cost)}. Over a year, that saves ${formatUsd(best.saving * 12)}.` : `We found no model that is at least 10% cheaper and scores within ${CLOSE} points.`}
         </p>
         <p className="mt-1 text-sm text-muted-foreground">{job.label} · {job.score === "codingScore" ? "Coding score" : "Score"} {formatNumber(score)}</p>
+        {best && <p className="mt-1 text-sm text-muted-foreground">This is an estimate from prices and scores. Try the cheaper model on a few of your own tasks before you switch.</p>}
         {best && (
           <div className="mt-4 flex flex-wrap items-start gap-2">
             <ShareLink link={link} label="Share this result" share={{ title: headline(result) }} />
