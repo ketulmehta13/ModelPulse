@@ -62,11 +62,13 @@ A paper found on both arXiv and Daily Papers is stored once, under its arXiv id.
 
 New Hugging Face uploads with no likes are skipped unless they state a task and a license.
 
-GitHub repos come from three searches. Forks and archived repos are always skipped.
+GitHub repos come from several searches. Forks and archived repos are always skipped.
 
 - **By topic:** under 30 days old, at least 10 stars, and tagged with an AI topic such as `llm` or `ai-agents`.
-- **By language:** under 90 days old with at least 1,000 stars, in one of the languages in `lib/frameworks.ts`. Many popular repos have
+- **Popular and new:** under 90 days old with at least 1,000 stars, in any language. Many popular repos have
   no topics. `ingest/relevance.ts` keeps AI projects and developer tools, judging by name, description and topics, or else by the README.
+- **Popular and older:** up to a year old with at least 5,000 stars, up to three years with 10,000, and any age with 10,000 and the topic
+  `ai` or `llm`, judged the same way. Those over a year old must be about AI. Some projects take off long after they were made. They are not announced as new.
 - **By name:** the well-known frameworks in `lib/frameworks.ts`, whatever their age.
 
 Repos that Daily Papers lists as a paper's code are fetched and linked too.

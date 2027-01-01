@@ -14,10 +14,12 @@ export interface Candidate {
   name: string;
   description: string | null;
   topics?: string[];
+  /** Made long ago, so it only belongs here when it is about AI. A new developer tool is news, an old one is not. */
+  old?: boolean;
 }
 
-export const readsAsRelevant = ({ name, description, topics = [] }: Candidate) => {
-  const matches = (text: string) => AI.test(text) || DEV_TOOLS.test(text);
+export const readsAsRelevant = ({ name, description, topics = [], old }: Candidate) => {
+  const matches = (text: string) => AI.test(text) || (!old && DEV_TOOLS.test(text));
   // One topic is not enough: "claude-code" is also put on apps that were only written with its help.
   return matches(`${name.replaceAll(/[-_]/g, " ")} · ${description ?? ""}`)
     || topics.filter((topic) => matches(topic.replaceAll("-", " "))).length > 1;

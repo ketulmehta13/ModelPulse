@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { arxiv, parseFeed } from "@/ingest/adapters/arxiv";
-import { github } from "@/ingest/adapters/github";
+import { github, popularSearches } from "@/ingest/adapters/github";
+import { readsAsRelevant } from "@/ingest/relevance";
 import { huggingfaceModels } from "@/ingest/adapters/huggingface-models";
 import { huggingfacePapers } from "@/ingest/adapters/huggingface-papers";
 import { dedupe } from "@/ingest/dedupe";
@@ -119,6 +120,33 @@ describe("GitHub repos", () => {
   it("rejects malformed and private repos", () => {
     expect(() => github.normalize({ ...repo, full_name: "no-owner" })).toThrow();
     expect(() => github.normalize({ ...repo, private: true })).toThrow();
+  });
+  it("also finds popular repos that are months old", async () => {
+    vi.useFakeTimers({ now: new Date("2027-01-01T12:00:00Z"), toFake: ["Date"] });
+    vi.stubEnv("MONGODB_URI", "mongodb://127.0.0.1/none");
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const q = new URL(url).searchParams.get("q");
+      if (!q) return new Response("", { status: 404 });
+      asked.push(q);
+      const old = { ...repo, full_name: "maker/obscura", name: "obscura", description: "The headless browser for AI agents", stargazers_count: 47_416, created_at: "2026-04-13T00:00:00Z" };
+      return Response.json({ items: q.startsWith('language:"Rust" created:2026-01-01..') ? [old] : [] });
+    }));
+    const found = (await github.collect()).map((raw) => github.normalize(raw)?.sourceId);
+    expect(found).toEqual(["maker/obscura"]);
+    expect(readsAsRelevant({ full_name: "maker/proxy", name: "proxy", description: "A VPN with Docker" })).toBe(true);
+    expect(readsAsRelevant({ full_name: "maker/proxy", name: "proxy", description: "A VPN with Docker", old: true })).toBe(false);
+    expect(readsAsRelevant({ full_name: "maker/proxy", name: "proxy", description: "A proxy for LLMs", old: true })).toBe(true);
+    // No day is asked for twice, and none is left out.
+    expect(asked).toEqual(expect.arrayContaining(['language:"Rust" created:>=2026-10-03 stars:>=1000', 'language:"Rust" created:2026-01-01..2026-10-02 stars:>=5000',
+      "created:2024-01-02..2025-12-31 stars:>=10000", "topic:ai created:<2024-01-02 stars:>=10000"]));
+    // Projects in other languages, or without one.
+    expect(popularSearches().filter((q) => q.startsWith('-language:"Python"'))).toHaveLength(2);
+    // GitHub refuses longer searches.
+    expect(Math.max(...popularSearches().map((q) => q.length))).toBeLessThan(256);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
   it("skips named repos that are gone, and keeps what it has when a limit is reached", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});

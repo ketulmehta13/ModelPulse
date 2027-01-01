@@ -13,9 +13,16 @@ const API = "https://api.github.com";
 const TOPICS = ["llm", "ai-agent", "ai-agents", "rag", "diffusion"];
 const CREATED_WITHIN_DAYS = 30;
 const MIN_STARS = 10;
-/** Popular repos are also searched by language, because many have no topics at all. */
+/** Popular repos are also searched without a topic, because many have none at all. */
 const POPULAR_WITHIN_DAYS = 90;
 const POPULAR_STARS = 1_000;
+/** Some take off months or years after they were made. Older ones need more stars, because most of them have had their moment. */
+const OLDER_WITHIN_DAYS = 365;
+const OLDER_STARS = 5_000;
+const OLD_WITHIN_DAYS = 3 * 365;
+const OLD_STARS = 10_000;
+/** From before that there are too many unrelated ones, so these must name AI as a topic. */
+const OLD_TOPICS = ["ai", "llm"];
 const REPOS_AT_ONCE = 8;
 const PER_PAGE = 100;
 /** GitHub gives at most this many pages of 100. */
@@ -39,9 +46,11 @@ const repoSchema = z.object({
 
 const candidateSchema = z.object({
   full_name: z.string(), name: z.string(), description: z.string().nullable(), topics: z.array(z.string()).default([]),
+  created_at: z.string(),
 });
 
-const createdSince = (days: number) => `created:>=${new Date(Date.now() - days * DAY_MS).toISOString().slice(0, 10)}`;
+const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS).toISOString().slice(0, 10);
+const createdSince = (days: number) => `created:>=${daysAgo(days)}`;
 
 function githubHeaders(): Record<string, string> {
   const token = env().GH_SEARCH_TOKEN;
@@ -77,15 +86,29 @@ async function loadRepo(name: string): Promise<unknown> {
   }
 }
 
-/** Popular new repos in the languages visitors can choose, without the ones that have nothing to do with AI or building software. */
+/**
+ * GitHub gives at most 1,000 results for a search, so these are split by age, and by language where there are many.
+ * The rest of the languages go together: a collection of agent skills often counts as Shell, or has no language at all.
+ */
+export function popularSearches(): string[] {
+  const languages = [...LANGUAGES.map(({ name }) => `language:"${name}"`), LANGUAGES.map(({ name }) => `-language:"${name}"`).join(" ")];
+  return [
+    ...languages.flatMap((language) => [
+      `${language} ${createdSince(POPULAR_WITHIN_DAYS)} stars:>=${POPULAR_STARS}`,
+      `${language} created:${daysAgo(OLDER_WITHIN_DAYS)}..${daysAgo(POPULAR_WITHIN_DAYS + 1)} stars:>=${OLDER_STARS}`,
+    ]),
+    `created:${daysAgo(OLD_WITHIN_DAYS)}..${daysAgo(OLDER_WITHIN_DAYS + 1)} stars:>=${OLD_STARS}`,
+    ...OLD_TOPICS.map((topic) => `topic:${topic} created:<${daysAgo(OLD_WITHIN_DAYS)} stars:>=${OLD_STARS}`),
+  ];
+}
+
+/** Popular repos of any age, without the ones that have nothing to do with AI or building software. */
 async function popular(): Promise<unknown[]> {
-  const found = await searchAll(
-    LANGUAGES.map(({ name }) => `language:"${name}" ${createdSince(POPULAR_WITHIN_DAYS)} stars:>=${POPULAR_STARS}`), MAX_PAGES,
-  );
+  const found = await searchAll(popularSearches(), MAX_PAGES);
   // One in an unexpected shape goes on to normalize(), which reports it.
   const readable = found.map((raw) => ({ raw, ...candidateSchema.safeParse(raw).data }));
-  const kept = await keepRelevant(readable.flatMap(({ raw, full_name, name, description = null, topics }) =>
-    full_name !== undefined && name !== undefined ? [{ raw, full_name, name, description, topics }] : []));
+  const kept = await keepRelevant(readable.flatMap(({ raw, full_name, name, description = null, topics, created_at }) =>
+    full_name !== undefined && name !== undefined ? [{ raw, full_name, name, description, topics, old: created_at !== undefined && created_at < daysAgo(OLDER_WITHIN_DAYS) }] : []));
   return [...readable.filter((repo) => repo.full_name === undefined), ...kept].map(({ raw }) => raw);
 }
 
