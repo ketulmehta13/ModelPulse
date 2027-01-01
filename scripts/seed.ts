@@ -35,6 +35,11 @@ async function main() {
   const snapshots = sample.snapshots.filter((snapshot) => added.has(String(snapshot.itemId)));
   await Item.insertMany(items);
   await MetricSnapshot.insertMany(snapshots);
+  // A renamed project: its old address leads to the new one.
+  await Item.create({
+    type: "repo", source: "github", sourceId: "sample-stacks/old-name", title: "old-name", slug: "sample-stacks-old-name-repo", url: "https://example.com/old-name",
+    status: "hidden", movedTo: "sample-stacks-tinyserve-repo", publishedAt: new Date(), firstSeenAt: new Date(), lastSeenAt: new Date(),
+  });
   await DailyHistory.insertMany(sample.history.filter(({ itemId }) => added.has(String(itemId))));
   await ModelPrice.insertMany(sample.prices);
   await PriceHistory.insertMany(sample.priceHistory);

@@ -9,6 +9,7 @@ import { DAY_MS } from "@/lib/constants";
 import { connectDb, disconnectDb } from "@/lib/db";
 import { HttpError } from "@/lib/http";
 import { Item } from "@/lib/models";
+import { getNewSlug } from "@/lib/queries";
 import { checkedTopics } from "@/lib/topics";
 import { isIndexable } from "@/lib/visibility";
 import { wordsIn } from "@/lib/words";
@@ -96,6 +97,17 @@ describe("stored items", () => {
     expect(gone).toMatchObject({ status: "stale", goneAt: now });
     expect(isIndexable({ ...gone, ai: { summary: "Text" } })).toBe(false);
     expect(await recheckItems([adapter], new Set(["huggingface"]), new Date(now.getTime() + 2 * DAY_MS))).toEqual({ rechecked: 0, renamed: 0, gone: 0 });
+  });
+
+  it("lead from an old name to the page of the new one", async () => {
+    await Promise.all([add("model", "org/old"), add("model", "org/new")]);
+    const refresh = async (ids: string[]) => ({ found: ids.map((id) => ({ id, raw: { ...labelled, id: "org/new" } })), gone: [] });
+    await recheckItems([{ ...huggingfaceModels, refresh }], new Set(), now);
+    expect(await stored("org-old")).toMatchObject({ status: "hidden", movedTo: "org-new" });
+    expect(await getNewSlug("model", "org-old")).toBe("org-new");
+    expect(await getNewSlug("repo", "org-old")).toBeUndefined();
+    await Item.updateOne({ slug: "org-new" }, { status: "hidden" });
+    expect(await getNewSlug("model", "org-old")).toBeUndefined();
   });
 
   it("are hidden when they are made from the look-alike template", async () => {

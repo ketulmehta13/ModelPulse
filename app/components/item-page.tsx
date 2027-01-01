@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { comparePath } from "@/lib/compare";
 import { SPOTTED, type ItemType } from "@/lib/constants";
 import { codeUrl, formatDate, formatNumber, formatOwners, formatTimes, itemPath, metricWord, tagLabel, TYPE_INFO } from "@/lib/display";
 import { LEVEL_EXPLAINED, METRIC_EXPLAINED, TAG_EXPLAINED, TYPE_EXPLAINED } from "@/lib/explain";
 import { findFramework, findGroup, frameworkOf, frameworkPath, languagePath, storedLanguage } from "@/lib/frameworks";
-import { getCosts, getHistory, getItem, getModelSlug, getRelated, listItems } from "@/lib/queries";
+import { getCosts, getHistory, getItem, getModelSlug, getNewSlug, getRelated, listItems } from "@/lib/queries";
 import { itemDescription, itemJsonLd, itemTitle, pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import { isIndexable } from "@/lib/visibility";
@@ -60,8 +60,13 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 /** The shared page behind /models/[slug], /papers/[slug] and /repos/[slug]. */
 export async function ItemPage({ type, params }: { type: ItemType } & SlugParams) {
-  const item = await loadItem(type, (await params).slug);
-  if (!item) notFound();
+  const { slug } = await params;
+  const item = await loadItem(type, slug);
+  if (!item) {
+    const newSlug = await getNewSlug(type, slug);
+    if (newSlug) permanentRedirect(itemPath({ type, slug: newSlug }));
+    notFound();
+  }
 
   const framework = type === "repo" ? frameworkOf(item.sourceId) : undefined;
   const [history, related, users, costs, baseSlug] = await Promise.all([
