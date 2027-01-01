@@ -50,6 +50,11 @@ export interface CardPage {
 
 export type StoredItem = ItemData & { _id: Types.ObjectId };
 
+/** A repo older than this when we find it is no news. That goes for the well-known frameworks too, which were added by hand. */
+const NEWS_DAYS = 90;
+const wasNews = ({ type, sourceId, publishedAt, firstSeenAt }: Pick<StoredItem, "type" | "sourceId" | "publishedAt" | "firstSeenAt">) =>
+  !FRAMEWORK_REPOS.includes(sourceId) && (type !== "repo" || firstSeenAt.getTime() - publishedAt.getTime() <= (NEWS_DAYS + 1) * DAY_MS);
+
 function toCard(item: StoredItem): CardData {
   return {
     id: String(item._id),
@@ -64,8 +69,7 @@ function toCard(item: StoredItem): CardData {
     code: Boolean(item.githubRepo),
     stack: storedLanguage(item.stack)?.name,
     publishedAt: item.publishedAt.toISOString(),
-    // Well-known frameworks were added by hand, so finding them is no news.
-    foundAt: (FRAMEWORK_REPOS.includes(item.sourceId) ? item.publishedAt : item.firstSeenAt).toISOString(),
+    foundAt: (wasNews(item) ? item.firstSeenAt : item.publishedAt).toISOString(),
   };
 }
 
@@ -109,7 +113,11 @@ export async function getSearchWords(): Promise<KnownWord[]> {
 }
 
 const inTopics = (topics: string): QueryFilter<ItemData> => ({ aiTags: { $in: parseTopics(topics) } });
-const foundSince = (since: string): QueryFilter<ItemData> => ({ firstSeenAt: { $gt: new Date(Number(since)) }, sourceId: { $nin: FRAMEWORK_REPOS } });
+/** The same rule as `wasNews`. */
+const foundSince = (since: string): QueryFilter<ItemData> => ({
+  firstSeenAt: { $gt: new Date(Number(since)) }, sourceId: { $nin: FRAMEWORK_REPOS },
+  $or: [{ type: { $ne: "repo" } }, { $expr: { $lte: [{ $subtract: ["$firstSeenAt", "$publishedAt"] }, (NEWS_DAYS + 1) * DAY_MS] } }],
+});
 
 function withFramework(id: string): QueryFilter<ItemData> {
   // The other well-known frameworks often name each other, but these lists are for new projects.

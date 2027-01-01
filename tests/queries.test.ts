@@ -200,6 +200,15 @@ describe("news since a visit", () => {
     expect(vision.inTopics).toBeGreaterThan(0);
     expect(list.every((item) => Date.parse(item.foundAt) > Number(since))).toBe(true);
 
+    // A project that was old when we found it is no news, in the count, the list and the label.
+    const late = list.find((item) => item.type === "repo")!;
+    await Item.updateOne({ _id: late.id }, { publishedAt: new Date(Date.now() - 200 * 24 * HOUR) });
+    expect((await getNews(since, [])).counts.reduce((sum, { count }) => sum + count, 0)).toBe(list.length - 1);
+    expect((await listItems({ since })).items.map(({ id }) => id)).not.toContain(late.id);
+    const old = (await listItems({ type: "repo" })).items.find(({ id }) => id === late.id)!;
+    expect(old.foundAt).toBe(old.publishedAt);
+    await Item.updateOne({ _id: late.id }, { publishedAt: new Date(late.publishedAt) });
+
     const model = list.find((item) => item.type === "model")!;
     const total = async () => (await getNews(since, [])).counts.reduce((sum, { count }) => sum + count, 0);
     const before = (await Item.findById(model.id).select("metrics.likes").lean())!.metrics!.likes;
