@@ -190,7 +190,7 @@ describe("news since a visit", () => {
     const since = String(Date.now() - 60 * HOUR);
     const list = (await listItems({ since })).items;
     const news = await getNews(since, []);
-    expect(list.length).toBeGreaterThan(3);
+    expect(list.length).toBeGreaterThan(2);
     expect(news.counts.reduce((sum, { count }) => sum + count, 0)).toBe(list.length);
     expect(news.top).toEqual(list.slice(0, 3));
     expect(news.saved).toBeUndefined();

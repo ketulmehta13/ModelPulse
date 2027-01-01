@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { arxiv, parseFeed } from "@/ingest/adapters/arxiv";
-import { github, popularSearches } from "@/ingest/adapters/github";
+import { github, popularSearches, trendingNames } from "@/ingest/adapters/github";
 import { readsAsRelevant } from "@/ingest/relevance";
 import { huggingfaceModels } from "@/ingest/adapters/huggingface-models";
 import { huggingfacePapers } from "@/ingest/adapters/huggingface-papers";
@@ -121,11 +121,15 @@ describe("GitHub repos", () => {
     expect(() => github.normalize({ ...repo, full_name: "no-owner" })).toThrow();
     expect(() => github.normalize({ ...repo, private: true })).toThrow();
   });
-  it("also finds popular repos that are months old", async () => {
+  it("also finds popular repos that are months old, and what is trending today", { timeout: 30_000 }, async () => {
     vi.useFakeTimers({ now: new Date("2027-01-01T12:00:00Z"), toFake: ["Date"] });
     vi.stubEnv("MONGODB_URI", "mongodb://127.0.0.1/none");
     const asked: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === "https://github.com/trending/python") return new Response('<h2 class="h3">\n <a data-x="1" href="/tiny/talker" class="Link">tiny / talker</a></h2><h2><a href="/some/game">x</a></h2><h2><a href="/Maker/Obscura">x</a></h2>');
+      if (url.startsWith("https://github.com/trending")) return new Response("<p>Nothing</p>");
+      if (url.endsWith("/repos/tiny/talker")) return Response.json({ ...repo, full_name: "tiny/talker", name: "talker", description: "Text to speech", stargazers_count: 900, created_at: "2025-02-01T00:00:00Z" });
+      if (url.endsWith("/repos/some/game")) return Response.json({ ...repo, full_name: "some/game", name: "game", topics: [], description: "A racing game" });
       const q = new URL(url).searchParams.get("q");
       if (!q) return new Response("", { status: 404 });
       asked.push(q);
@@ -133,7 +137,9 @@ describe("GitHub repos", () => {
       return Response.json({ items: q.startsWith('language:"Rust" created:2026-01-01..') ? [old] : [] });
     }));
     const found = (await github.collect()).map((raw) => github.normalize(raw)?.sourceId);
-    expect(found).toEqual(["maker/obscura"]);
+    // Trending adds the small one about AI, not the game, and nothing twice.
+    expect(found).toEqual(["maker/obscura", "tiny/talker"]);
+    expect(trendingNames('<h2 class="f4">Plain</h2><a href="/a/b">no</a>')).toEqual([]);
     expect(readsAsRelevant({ full_name: "maker/proxy", name: "proxy", description: "A VPN with Docker" })).toBe(true);
     expect(readsAsRelevant({ full_name: "maker/proxy", name: "proxy", description: "A VPN with Docker", old: true })).toBe(false);
     expect(readsAsRelevant({ full_name: "maker/proxy", name: "proxy", description: "A proxy for LLMs", old: true })).toBe(true);
@@ -239,9 +245,16 @@ describe("Daily Papers", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) =>
       url.includes(refused) ? new Response("{}", { status: 400 }) : Response.json([{ day: 1 }])));
   };
+  it("does without the trending papers when that list fails", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("MONGODB_URI", "mongodb://localhost/x");
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.includes("sort=trending") ? new Response("{}", { status: 400 }) : Response.json([{ day: 1 }]))));
+    expect(await huggingfacePapers.collect()).toHaveLength(8);
+    vi.unstubAllEnvs();
+  });
   it("carries on when today isn't open yet, but reports any other refused day", async () => {
     refusing(0);
-    expect(await huggingfacePapers.collect()).toHaveLength(7);
+    expect(await huggingfacePapers.collect()).toHaveLength(8); // seven days and what is trending
     refusing(3);
     await expect(huggingfacePapers.collect()).rejects.toThrow("400");
     vi.unstubAllEnvs();
@@ -261,13 +274,17 @@ describe("popular repos without topics", () => {
       found("tv", "Apple TV-style home for any TV", ["claude-code", "launcher"]),
       found("image", "Official repository", ["text-to-image", "foundation-models"]),
       found("mail", "Maintained with care, said the captain"),
-    ])).toEqual(["mcpfs", "kiri", "image"]);
+      found("VoxCPM", "Tokenizer-Free TTS for Multilingual Speech Generation"),
+      found("bypass", "Unlock hidden settings of a graphics card", ["uefi", "nvidia"]),
+    ])).toEqual(["mcpfs", "kiri", "image", "VoxCPM"]);
   });
   it("reads the README when the description says too little", async () => {
     const ai = "Point it at an app and AI studies it. A coding agent builds a copy, then the AI checks it. Works with any LLM.";
     expect(await kept([found("craft-anything", "Understand how any software works"), found("empty", null), found("player", "Music player")], {
       "o/craft-anything": ai, "o/empty": "", "o/player": "Plays music. Written with AI help.",
     })).toEqual(["craft-anything"]);
+    expect(readmeIsAboutAi("[MiniCPM-o 5.5](https://huggingface.co/openbmb/MiniCPM-o-5_5)")).toBe(true);
+    expect(readmeIsAboutAi("[Our blog](https://huggingface.co/blog/music)")).toBe(false);
     expect(readmeIsAboutAi(`${"Plain words about music. ".repeat(80)}${ai}`)).toBe(false);
   });
 });

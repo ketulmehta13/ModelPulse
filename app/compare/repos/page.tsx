@@ -4,6 +4,7 @@ import { cache } from "react";
 import { cachedFrameworks, listPage } from "@/lib/cached";
 import { alignLines } from "@/lib/chart";
 import { compareImagePath, comparePath, MAX_COMPARED, parseCompared, shortNames, standout, versus } from "@/lib/compare";
+import { comparableGrowth, weekCell } from "@/lib/growth";
 import { formatNumber } from "@/lib/display";
 import type { SearchParams } from "@/lib/filters";
 import { FRAMEWORK_PAIRS } from "@/lib/framework-pairs";
@@ -44,7 +45,6 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   });
 }
 
-const signed = (value: number) => `${value > 0 ? "+" : ""}${formatNumber(value)}`;
 
 function RepoTable({ repos }: { repos: ComparedItem[] }) {
   const highest = (pick: (repo: ComparedItem) => number, label: string) => ({ index: standout(repos.map(pick), "high"), label });
@@ -52,7 +52,7 @@ function RepoTable({ repos }: { repos: ComparedItem[] }) {
     <CompareTable items={repos} type="repo" caption={versus(repos)}>
       <CompareRow name="What it does" items={repos} cells={repos.map((repo) => repo.text || "The source gives no description.")} />
       <CompareRow name="Stars" items={repos} best={highest((repo) => repo.stars, "Most")} cells={repos.map((repo) => formatNumber(repo.stars))} />
-      <CompareRow name="Stars, last 7 days" items={repos} best={highest((repo) => repo.delta7d, "Fastest")} cells={repos.map((repo) => signed(repo.delta7d))} />
+      <CompareRow name="Stars, last 7 days" items={repos} best={{ index: standout(comparableGrowth(repos), "high"), label: "Fastest" }} cells={repos.map((repo) => weekCell(repo))} />
       <CompareRow name="Language" items={repos} cells={repos.map((repo) => storedLanguage(repo.language)?.name ?? repo.language ?? "Not stated")} />
       <CompareRow name="License" items={repos} cells={repos.map((repo) => repo.license ?? "Not stated")} />
       <CompareRow name="Reading level" items={repos} cells={repos.map((repo) => (repo.level ? <span key={repo.slug} className="capitalize">{repo.level}</span> : "Not rated yet"))} />

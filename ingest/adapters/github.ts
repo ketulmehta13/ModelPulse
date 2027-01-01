@@ -2,7 +2,7 @@ import { z } from "zod";
 import { DAY_MS } from "../../lib/constants";
 import { env } from "../../lib/env";
 import { FRAMEWORK_REPOS, frameworksIn, LANGUAGES } from "../../lib/frameworks";
-import { getJson, HttpError } from "../../lib/http";
+import { fetchOnce, getJson, HttpError, sleep, withRetry } from "../../lib/http";
 import { keepRelevant } from "../relevance";
 import { lookUp } from "../refresh";
 import { excerpt, findArxivIds } from "../text";
@@ -23,6 +23,9 @@ const OLD_WITHIN_DAYS = 3 * 365;
 const OLD_STARS = 10_000;
 /** From before that there are too many unrelated ones, so these must name AI as a topic. */
 const OLD_TOPICS = ["ai", "llm"];
+/** GitHub's own list of the day, overall and by language. Its robots.txt allows these addresses, but not the weekly ones with "?since=". */
+const TRENDING = ["", "/python", "/typescript", "/javascript", "/rust", "/go", "/c++", "/swift", "/java", "/shell", "/jupyter-notebook"];
+const PAGE_GAP_MS = 1_000;
 const REPOS_AT_ONCE = 8;
 const PER_PAGE = 100;
 /** GitHub gives at most this many pages of 100. */
@@ -102,9 +105,8 @@ export function popularSearches(): string[] {
   ];
 }
 
-/** Popular repos of any age, without the ones that have nothing to do with AI or building software. */
-async function popular(): Promise<unknown[]> {
-  const found = await searchAll(popularSearches(), MAX_PAGES);
+/** Without the ones that have nothing to do with AI or building software. */
+async function relevant(found: unknown[]): Promise<unknown[]> {
   // One in an unexpected shape goes on to normalize(), which reports it.
   const readable = found.map((raw) => ({ raw, ...candidateSchema.safeParse(raw).data }));
   const kept = await keepRelevant(readable.flatMap(({ raw, full_name, name, description = null, topics, created_at }) =>
@@ -112,13 +114,41 @@ async function popular(): Promise<unknown[]> {
   return [...readable.filter((repo) => repo.full_name === undefined), ...kept].map(({ raw }) => raw);
 }
 
+/** Repo names on a Trending page. */
+export const trendingNames = (html: string): string[] =>
+  [...html.matchAll(/<h2[^>]*>\s*<a\b[^>]*\bhref="\/([\w.-]+\/[\w.-]+)"/g)].map((match) => match[1]!);
+
+/**
+ * What is taking off today, also when it is too old or too small for the searches. It is a page and no API,
+ * so it may change without notice. The searches still work then.
+ */
+async function trending(): Promise<string[]> {
+  const names = new Set<string>();
+  try {
+    for (const path of TRENDING) {
+      const html = await withRetry(async () => (await fetchOnce(`https://github.com/trending${path}`)).text(), { retries: 1 });
+      for (const name of trendingNames(html)) names.add(name);
+      await sleep(PAGE_GAP_MS);
+    }
+  } catch (error) {
+    console.warn(`github trending: ${(error as Error).message}`);
+  }
+  if (!names.size) console.warn("github trending: no repos found, the page may have changed");
+  return [...names];
+}
+
+const nameOf = (raw: unknown) => candidateSchema.safeParse(raw).data?.full_name.toLowerCase();
+
 export const github: Adapter = {
   name: "github",
   source: "github",
 
   async collect() {
     const tagged = await searchAll(TOPICS.map((topic) => `topic:${topic} ${createdSince(CREATED_WITHIN_DAYS)}`));
-    return [...tagged, ...(await popular()), ...(await this.collectByIds!(FRAMEWORK_REPOS))];
+    const found = [...tagged, ...(await relevant(await searchAll(popularSearches(), MAX_PAGES))), ...(await this.collectByIds!(FRAMEWORK_REPOS))];
+    const known = new Set(found.map(nameOf));
+    const rest = (await trending()).filter((name) => !known.has(name.toLowerCase()));
+    return [...found, ...(await relevant(await this.collectByIds!(rest)))];
   },
 
   /** One request each: a search for several names fails as a whole when one of them is gone or renamed. */

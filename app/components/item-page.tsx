@@ -7,6 +7,7 @@ import { SPOTTED, type ItemType } from "@/lib/constants";
 import { codeUrl, formatDate, formatNumber, formatOwners, formatTimes, itemPath, metricWord, tagLabel, TYPE_INFO } from "@/lib/display";
 import { LEVEL_EXPLAINED, METRIC_EXPLAINED, TAG_EXPLAINED, TYPE_EXPLAINED } from "@/lib/explain";
 import { findFramework, findGroup, frameworkOf, frameworkPath, languagePath, storedLanguage } from "@/lib/frameworks";
+import { dayGrowth, weekGrowth } from "@/lib/growth";
 import { getCosts, getHistory, getItem, getModelSlug, getNewSlug, getRelated, listItems } from "@/lib/queries";
 import { itemDescription, itemJsonLd, itemTitle, pageMetadata } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
@@ -87,13 +88,12 @@ export async function ItemPage({ type, params }: { type: ItemType } & SlugParams
   ];
   const info = TYPE_INFO[type];
   const { likes = 0, downloads = 0, stars = 0, upvotes = 0 } = item.metrics ?? {};
-  const signed = (value: number) => `${value > 0 ? "+" : ""}${formatNumber(value)}`;
   const stats: [string, string][] = [
     ...(type === "model" ? [["Likes", formatNumber(likes)], ["Downloads (30 days)", formatNumber(downloads)]] as [string, string][] : []),
     ...(type === "paper" ? [["Upvotes", formatNumber(upvotes)]] as [string, string][] : []),
     ...(type === "repo" ? [["Stars", formatNumber(stars)]] as [string, string][] : []),
-    [`${info.metric}, last 24 hours`, signed(item.trend?.delta24h ?? 0)],
-    [`${info.metric}, last 7 days`, signed(item.trend?.delta7d ?? 0)],
+    dayGrowth(item, info.metric, item.trend?.delta24h ?? 0),
+    weekGrowth(item, info.metric, item.trend?.delta7d ?? 0),
   ];
 
   const basics: [string, string][] = [

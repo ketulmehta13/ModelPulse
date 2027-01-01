@@ -9,6 +9,7 @@ import type { Adapter } from "../types";
 const API = "https://huggingface.co/api/daily_papers";
 const DAYS = 8; // today and the last 7
 const LIMIT = 100; // busiest days have around 60
+const TRENDING = 50;
 
 const GITHUB_REPO = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
 
@@ -23,6 +24,16 @@ const entrySchema = z.object({
     authors: z.array(z.object({ name: z.string(), hidden: z.boolean().optional() })),
   }),
 });
+
+/** Papers people are looking at now, also when they came out long ago. Without them, the newest ones still come in. */
+async function trending(): Promise<unknown[]> {
+  try {
+    return z.array(z.unknown()).parse(await getJson(`${API}?sort=trending&limit=${TRENDING}`, huggingfaceHeaders()));
+  } catch (error) {
+    console.warn(`huggingface-papers: trending: ${(error as Error).message}`);
+    return [];
+  }
+}
 
 export const huggingfacePapers: Adapter = {
   name: "huggingface-papers",
@@ -41,7 +52,7 @@ export const huggingfacePapers: Adapter = {
         }
       }),
     );
-    return days.flat();
+    return [...days.flat(), ...(await trending())];
   },
 
   refreshes: "paper",
